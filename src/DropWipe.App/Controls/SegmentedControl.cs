@@ -127,13 +127,17 @@ public sealed class SegmentedControl : Control
             g.FillRectangle(clearBrush, ClientRectangle);
         }
 
-        float outerRadius = UiScale.PxF(this, 8f);
-        float innerRadius = UiScale.PxF(this, 6f);
+        float outerRadius = UiScale.PxF(this, 9f);
+        float innerRadius = UiScale.PxF(this, 7f);
         int pad = UiScale.Px(this, 2f);
+
+        // Design: the whole switch is shown at 60% opacity while a job is running.
+        float opacity = _locked ? 0.6f : 1f;
+        Color Faded(Color c) => UiScale.Fade(c, theme.Background, opacity);
 
         var trackRect = new RectangleF(0, 0, Width - 1, Height - 1);
         using (var trackPath = UiScale.CreateRoundedRect(trackRect, outerRadius))
-        using (var trackBrush = new SolidBrush(theme.SegmentTrack))
+        using (var trackBrush = new SolidBrush(Faded(theme.SegmentTrack)))
         {
             g.FillPath(trackBrush, trackPath);
         }
@@ -149,12 +153,12 @@ public sealed class SegmentedControl : Control
         {
             var shadowRect = new RectangleF(pillRect.X, pillRect.Y + 1, pillRect.Width, pillRect.Height);
             using var shadowPath = UiScale.CreateRoundedRect(shadowRect, innerRadius);
-            using var shadowBrush = new SolidBrush(Color.FromArgb(30, 0, 0, 0));
+            using var shadowBrush = new SolidBrush(Color.FromArgb((int)(36 * opacity), 0, 0, 0));
             g.FillPath(shadowBrush, shadowPath);
         }
 
         using (var pillPath = UiScale.CreateRoundedRect(pillRect, innerRadius))
-        using (var pillBrush = new SolidBrush(theme.SegmentActive))
+        using (var pillBrush = new SolidBrush(Faded(theme.SegmentActive)))
         {
             g.FillPath(pillBrush, pillPath);
         }
@@ -162,18 +166,17 @@ public sealed class SegmentedControl : Control
         var leftBounds = new Rectangle(pad, pad, halfW, pillH);
         var rightBounds = new Rectangle(pad + halfW, pad, Width - pad * 2 - halfW, pillH);
 
-        float fontSize = UiScale.PxF(this, 12f);
-        using var fontRegular = ThemeManager.CreateFont(fontSize, FontStyle.Regular);
-        using var fontSemi = ThemeManager.CreateFont(fontSize, FontStyle.Bold);
+        float fontSize = UiScale.PxF(this, 13f);
+        using var fontInactive = ThemeManager.CreateSemiboldFont(fontSize);
+        using var fontActive = ThemeManager.CreateFont(fontSize, FontStyle.Bold);
 
-        int alpha = _locked ? 140 : 255;
-        Color activeText = Color.FromArgb(alpha, theme.TextPrimary);
-        Color inactiveText = Color.FromArgb(alpha, _hoverIndex != -1 ? theme.TextPrimary : theme.TextSecondary);
+        Color activeText = Faded(theme.TextPrimary);
+        Color inactiveText = Faded(_hoverIndex != -1 ? theme.TextPrimary : theme.TextSecondary);
 
         TextRenderer.DrawText(
             g,
             AppLocalizer.T("파일", "File", "文件", "檔案", "ファイル", "Dateien"),
-            _selectedMode == WipeMode.File ? fontSemi : fontRegular,
+            _selectedMode == WipeMode.File ? fontActive : fontInactive,
             leftBounds,
             _selectedMode == WipeMode.File ? activeText : inactiveText,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
@@ -181,12 +184,12 @@ public sealed class SegmentedControl : Control
         TextRenderer.DrawText(
             g,
             AppLocalizer.T("드라이브", "Drive", "驱动器", "磁碟機", "ドライブ", "Laufwerk"),
-            _selectedMode == WipeMode.Drive ? fontSemi : fontRegular,
+            _selectedMode == WipeMode.Drive ? fontActive : fontInactive,
             rightBounds,
             _selectedMode == WipeMode.Drive ? activeText : inactiveText,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
 
-        if (Focused)
+        if (Focused && ShowFocusCues)
         {
             ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(ClientRectangle, -2, -2));
         }

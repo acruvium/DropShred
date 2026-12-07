@@ -13,7 +13,8 @@ public sealed class DropZone : Control
     private bool _isHovered;
     private bool _isElevated;
     private string _primaryText = "파일이나 폴더를 여기에 놓으세요";
-    private string _secondaryText = "난수 1회 · 놓는 즉시 삭제";
+    private string _secondaryText = "놓는 즉시 삭제";
+    private string _badgeText = "";
     private string _dragSummary = "";
 
     public event EventHandler<string[]>? PathsDropped;
@@ -52,11 +53,20 @@ public sealed class DropZone : Control
         set { _primaryText = value; Invalidate(); }
     }
 
+    /// <summary>Second line; runs wrapped in ** are drawn bold in the primary text color.</summary>
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public string SecondaryText
     {
         get => _secondaryText;
         set { _secondaryText = value; Invalidate(); }
+    }
+
+    /// <summary>Pill shown before the second line while idle (the active algorithm).</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public string BadgeText
+    {
+        get => _badgeText;
+        set { _badgeText = value; Invalidate(); }
     }
 
     protected override void OnMouseEnter(EventArgs e)
@@ -110,10 +120,10 @@ public sealed class DropZone : Control
 
             _dragSummary = (fileCount, dirCount) switch
             {
-                (> 0, > 0) => AppLocalizer.T($"파일 {fileCount}개 · 폴더 {dirCount}개", $"{fileCount} files · {dirCount} folders", $"{fileCount} 个文件 · {dirCount} 个文件夹", $"{fileCount} 個檔案 · {dirCount} 個資料夾", $"ファイル {fileCount}件 · フォルダ {dirCount}件", $"{fileCount} Dateien · {dirCount} Ordner"),
-                (> 0, 0) => AppLocalizer.T($"파일 {fileCount}개", $"{fileCount} files", $"{fileCount} 个文件", $"{fileCount} 個檔案", $"ファイル {fileCount}件", $"{fileCount} Dateien"),
-                (0, > 0) => AppLocalizer.T($"폴더 {dirCount}개", $"{dirCount} folders", $"{dirCount} 个文件夹", $"{dirCount} 個資料夾", $"フォルダ {dirCount}件", $"{dirCount} Ordner"),
-                _ => AppLocalizer.T($"{paths.Length}개 항목", $"{paths.Length} items", $"{paths.Length} 项", $"{paths.Length} 項", $"{paths.Length}件", $"{paths.Length} Elemente")
+                (> 0, > 0) => AppLocalizer.T($"파일 **{fileCount:N0}**개 · 폴더 **{dirCount:N0}**개", $"**{fileCount:N0}** files · **{dirCount:N0}** folders", $"**{fileCount:N0}** 个文件 · **{dirCount:N0}** 个文件夹", $"**{fileCount:N0}** 個檔案 · **{dirCount:N0}** 個資料夾", $"ファイル **{fileCount:N0}**件 · フォルダ **{dirCount:N0}**件", $"**{fileCount:N0}** Dateien · **{dirCount:N0}** Ordner"),
+                (> 0, 0) => AppLocalizer.T($"파일 **{fileCount:N0}**개", $"**{fileCount:N0}** files", $"**{fileCount:N0}** 个文件", $"**{fileCount:N0}** 個檔案", $"ファイル **{fileCount:N0}**件", $"**{fileCount:N0}** Dateien"),
+                (0, > 0) => AppLocalizer.T($"폴더 **{dirCount:N0}**개", $"**{dirCount:N0}** folders", $"**{dirCount:N0}** 个文件夹", $"**{dirCount:N0}** 個資料夾", $"フォルダ **{dirCount:N0}**件", $"**{dirCount:N0}** Ordner"),
+                _ => AppLocalizer.T($"**{paths.Length:N0}**개 항목", $"**{paths.Length:N0}** items", $"**{paths.Length:N0}** 项", $"**{paths.Length:N0}** 項", $"**{paths.Length:N0}**件", $"**{paths.Length:N0}** Elemente")
             };
             _isDragOver = true;
             Invalidate();
@@ -172,7 +182,7 @@ public sealed class DropZone : Control
         using (var bgClear = new SolidBrush(theme.Background))
             g.FillRectangle(bgClear, ClientRectangle);
 
-        float radius = UiScale.PxF(this, 12f);
+        float radius = UiScale.PxF(this, 14f);
         float borderWidth = _isDragOver ? UiScale.PxF(this, 2f) : UiScale.PxF(this, 1.5f);
         float inset = borderWidth / 2f + 0.5f;
         var rect = new RectangleF(inset, inset, Width - inset * 2f, Height - inset * 2f);
@@ -189,53 +199,93 @@ public sealed class DropZone : Control
             if (!_isDragOver)
             {
                 pen.DashStyle = DashStyle.Custom;
-                pen.DashPattern = [4f, 3f];
+                pen.DashPattern = [2.5f, 2f];
             }
             g.DrawPath(pen, path);
         }
-
-        // Draw document+arrow icon matching Main.dc.html
-        int iconSz = UiScale.Px(this, _isCompact ? 24f : 32f);
-        int gap = UiScale.Px(this, _isCompact ? 4f : 6f);
-        int line1H = UiScale.Px(this, 18f);
-        int line2H = UiScale.Px(this, 16f);
-        int totalH = iconSz + gap + line1H + gap + line2H;
-        int startY = Math.Max(UiScale.Px(this, 6f), (Height - totalH) / 2);
-
-        Color iconColor = _isDragOver ? theme.Accent : theme.TextSecondary;
-        DrawDropIcon(g, new RectangleF((Width - iconSz) / 2f, startY, iconSz, iconSz), iconColor, _isDragOver ? 1.8f : 1.6f);
 
         string title = _isDragOver
             ? AppLocalizer.T("놓으면 바로 삭제합니다", "Release to wipe immediately", "松开立即擦除", "放開立即抹除", "ドロップで即座に消去", "Loslassen zum sofortigen Löschen")
             : _primaryText;
         string sub = _isDragOver ? _dragSummary : _secondaryText;
 
-        using var fTitle = ThemeManager.CreateFont(UiScale.PxF(this, 13f), FontStyle.Bold);
-        using var fSub = ThemeManager.CreateFont(UiScale.PxF(this, 11.5f), FontStyle.Regular);
+        if (_isCompact)
+            PaintCompact(g, theme, title, sub);
+        else
+            PaintCentered(g, theme, title, sub, _isDragOver ? "" : _badgeText);
 
-        int padX = UiScale.Px(this, 12f);
-        var r1 = new Rectangle(padX, startY + iconSz + gap, Width - padX * 2, line1H);
-        TextRenderer.DrawText(
-            g,
-            title,
-            fTitle,
-            r1,
-            theme.TextPrimary,
-            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-
-        var r2 = new Rectangle(padX, r1.Bottom + gap / 2, Width - padX * 2, line2H);
-        TextRenderer.DrawText(
-            g,
-            sub,
-            fSub,
-            r2,
-            theme.TextSecondary,
-            TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.WordBreak);
-
-        if (Focused)
+        if (Focused && ShowFocusCues)
         {
             ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(ClientRectangle, -4, -4));
         }
+    }
+
+    // Idle / drag-over: icon circle, title and (badge +) summary stacked in the center.
+    private void PaintCentered(Graphics g, ThemeColors theme, string title, string sub, string badge)
+    {
+        int circleSz = UiScale.Px(this, 48f);
+        int gap = UiScale.Px(this, 8f);
+        int titleH = UiScale.Px(this, 22f);
+        int subH = UiScale.Px(this, 20f);
+        int top = Math.Max(UiScale.Px(this, 6f), (Height - (circleSz + gap + titleH + gap + subH)) / 2);
+        int padX = UiScale.Px(this, 12f);
+
+        DrawIconCircle(g, theme, new RectangleF((Width - circleSz) / 2f, top, circleSz, circleSz));
+
+        using var fTitle = ThemeManager.CreateFont(UiScale.PxF(this, 16f), FontStyle.Bold);
+        var titleRect = new Rectangle(padX, top + circleSz + gap, Width - padX * 2, titleH);
+        TextRenderer.DrawText(g, title, fTitle, titleRect, theme.TextPrimary,
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+
+        using var fSub = ThemeManager.CreateFont(UiScale.PxF(this, 12.5f));
+        using var fSubBold = ThemeManager.CreateFont(UiScale.PxF(this, 12.5f), FontStyle.Bold);
+        using var fBadge = ThemeManager.CreateFont(UiScale.PxF(this, 12f), FontStyle.Bold);
+
+        int subY = titleRect.Bottom + gap;
+        int badgeGap = UiScale.Px(this, 6f);
+        int badgeW = badge.Length > 0 ? UiScale.MeasureBadge(g, this, badge, fBadge, 8f) + badgeGap : 0;
+        int textW = UiScale.MeasureEmphasisLine(g, sub, fSub, fSubBold);
+        int x = Math.Max(padX, (Width - badgeW - textW) / 2);
+
+        if (badge.Length > 0)
+        {
+            UiScale.DrawBadge(g, this, badge, fBadge, theme.AccentSubtle, theme.Accent, x, subY + subH / 2, 8f, 2f);
+            x += badgeW;
+        }
+        UiScale.DrawEmphasisLine(g, sub, fSub, fSubBold, theme.TextSecondary, theme.TextPrimary, x, subY, subH, Width - padX);
+    }
+
+    // While a job runs: smaller icon circle on the left, title and queue count to its right.
+    private void PaintCompact(Graphics g, ThemeColors theme, string title, string sub)
+    {
+        int padX = UiScale.Px(this, 14f);
+        int circleSz = UiScale.Px(this, 40f);
+        DrawIconCircle(g, theme, new RectangleF(padX, (Height - circleSz) / 2f, circleSz, circleSz));
+
+        int textX = padX + circleSz + UiScale.Px(this, 12f);
+        int textR = Width - padX;
+        int titleH = UiScale.Px(this, 19f);
+        int subH = UiScale.Px(this, 17f);
+        int gap = UiScale.Px(this, 2f);
+        int top = (Height - titleH - gap - subH) / 2;
+
+        using var fTitle = ThemeManager.CreateFont(UiScale.PxF(this, 14f), FontStyle.Bold);
+        TextRenderer.DrawText(g, title, fTitle, new Rectangle(textX, top, Math.Max(10, textR - textX), titleH), theme.TextPrimary,
+            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+
+        using var fSub = ThemeManager.CreateFont(UiScale.PxF(this, 12.5f));
+        using var fSubBold = ThemeManager.CreateFont(UiScale.PxF(this, 12.5f), FontStyle.Bold);
+        UiScale.DrawEmphasisLine(g, sub, fSub, fSubBold, theme.TextSecondary, theme.TextPrimary, textX, top + titleH + gap, subH, textR);
+    }
+
+    private void DrawIconCircle(Graphics g, ThemeColors theme, RectangleF circle)
+    {
+        using (var brush = new SolidBrush(_isDragOver ? theme.Accent : theme.AccentSubtle))
+            g.FillEllipse(brush, circle);
+
+        float iconSz = circle.Width / 2f;
+        var box = new RectangleF(circle.X + (circle.Width - iconSz) / 2f, circle.Y + (circle.Height - iconSz) / 2f, iconSz, iconSz);
+        DrawDropIcon(g, box, _isDragOver ? theme.AccentButtonText : theme.Accent, 2.4f);
     }
 
     private static void DrawDropIcon(Graphics g, RectangleF box, Color color, float strokeLogical)

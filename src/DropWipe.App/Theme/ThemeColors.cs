@@ -15,13 +15,18 @@ public sealed record ThemeColors(
     Color AccentButtonText,
     Color Success,
     Color Warning,
+    Color WarningSubtle,
+    Color NeutralBadge,
     Color SegmentTrack,
     Color SegmentActive,
     Color ProgressTrack,
     Color CaptionHover,
     Color CloseHover,
     Color ToggleOffTrack,
-    Color DashedBorder)
+    Color ToggleKnob,
+    Color DashedBorder,
+    Color ControlBorder,
+    Color SecondaryButton)
 {
     public static ThemeColors Light { get; } = new(
         IsDark: false,
@@ -38,13 +43,18 @@ public sealed record ThemeColors(
         AccentButtonText: ColorTranslator.FromHtml("#FFFFFF"),
         Success: ColorTranslator.FromHtml("#1F9D61"),
         Warning: ColorTranslator.FromHtml("#8A5A00"),
+        WarningSubtle: ColorTranslator.FromHtml("#FBF1DC"),
+        NeutralBadge: ColorTranslator.FromHtml("#EDEDF1"),
         SegmentTrack: ColorTranslator.FromHtml("#E3E3E8"),
         SegmentActive: ColorTranslator.FromHtml("#FFFFFF"),
         ProgressTrack: ColorTranslator.FromHtml("#DCDCE2"),
         CaptionHover: ColorTranslator.FromHtml("#E3E3E8"),
         CloseHover: ColorTranslator.FromHtml("#C42B1C"),
         ToggleOffTrack: ColorTranslator.FromHtml("#8E8E99"),
-        DashedBorder: ColorTranslator.FromHtml("#B9B9C2"));
+        ToggleKnob: ColorTranslator.FromHtml("#FFFFFF"),
+        DashedBorder: ColorTranslator.FromHtml("#B4B4BE"),
+        ControlBorder: ColorTranslator.FromHtml("#D0D0D6"),
+        SecondaryButton: ColorTranslator.FromHtml("#FFFFFF"));
 
     public static ThemeColors Dark { get; } = new(
         IsDark: true,
@@ -52,22 +62,27 @@ public sealed record ThemeColors(
         Background: ColorTranslator.FromHtml("#1C1C1F"),
         Surface: ColorTranslator.FromHtml("#26262B"),
         Border: ColorTranslator.FromHtml("#3A3A42"),
-        Divider: ColorTranslator.FromHtml("#323239"),
+        Divider: ColorTranslator.FromHtml("#33333A"),
         TextPrimary: ColorTranslator.FromHtml("#F2F2F5"),
-        TextSecondary: ColorTranslator.FromHtml("#A0A0AB"),
+        TextSecondary: ColorTranslator.FromHtml("#A9A9B4"),
         Accent: ColorTranslator.FromHtml("#479EF5"),
         AccentHover: ColorTranslator.FromHtml("#62ABF5"),
         AccentSubtle: ColorTranslator.FromHtml("#1B2C40"),
-        AccentButtonText: ColorTranslator.FromHtml("#1C1C1F"),
+        AccentButtonText: ColorTranslator.FromHtml("#10141A"),
         Success: ColorTranslator.FromHtml("#3DCB8A"),
         Warning: ColorTranslator.FromHtml("#E0A84A"),
+        WarningSubtle: ColorTranslator.FromHtml("#3A2E17"),
+        NeutralBadge: ColorTranslator.FromHtml("#34343B"),
         SegmentTrack: ColorTranslator.FromHtml("#2E2E34"),
         SegmentActive: ColorTranslator.FromHtml("#45454E"),
         ProgressTrack: ColorTranslator.FromHtml("#3A3A42"),
         CaptionHover: ColorTranslator.FromHtml("#2E2E34"),
         CloseHover: ColorTranslator.FromHtml("#C42B1C"),
         ToggleOffTrack: ColorTranslator.FromHtml("#6E6E78"),
-        DashedBorder: ColorTranslator.FromHtml("#5A5A65"));
+        ToggleKnob: ColorTranslator.FromHtml("#10141A"),
+        DashedBorder: ColorTranslator.FromHtml("#5A5A65"),
+        ControlBorder: ColorTranslator.FromHtml("#4A4A54"),
+        SecondaryButton: ColorTranslator.FromHtml("#2E2E34"));
 
     public static ThemeColors HighContrast { get; } = new(
         IsDark: SystemColors.Window.GetBrightness() < 0.5f,
@@ -84,12 +99,17 @@ public sealed record ThemeColors(
         AccentButtonText: SystemColors.HighlightText,
         Success: SystemColors.Highlight,
         Warning: SystemColors.WindowText,
+        WarningSubtle: SystemColors.Window,
+        NeutralBadge: SystemColors.Window,
         SegmentTrack: SystemColors.ControlDark,
         SegmentActive: SystemColors.Window,
         ProgressTrack: SystemColors.ControlDark,
         CaptionHover: SystemColors.Highlight,
         CloseHover: ColorTranslator.FromHtml("#C42B1C"),
         ToggleOffTrack: SystemColors.GrayText,
-        DashedBorder: SystemColors.WindowText);
+        ToggleKnob: SystemColors.Window,
+        DashedBorder: SystemColors.WindowText,
+        ControlBorder: SystemColors.WindowText,
+        SecondaryButton: SystemColors.Window);
 }
 

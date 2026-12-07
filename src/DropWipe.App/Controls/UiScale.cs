@@ -38,6 +38,67 @@ internal static class UiScale
         return path;
     }
 
+    /// <summary>Blends <paramref name="color"/> over <paramref name="background"/> (CSS-style opacity).</summary>
+    public static Color Fade(Color color, Color background, float opacity) => Color.FromArgb(
+        (int)Math.Round(background.R + (color.R - background.R) * opacity),
+        (int)Math.Round(background.G + (color.G - background.G) * opacity),
+        (int)Math.Round(background.B + (color.B - background.B) * opacity));
+
+    private const TextFormatFlags RunFlags = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine;
+
+    /// <summary>Measures a single line in which **marked** runs use <paramref name="emphasis"/>.</summary>
+    public static int MeasureEmphasisLine(IDeviceContext dc, string text, Font regular, Font emphasis)
+    {
+        string[] runs = text.Split("**");
+        int width = 0;
+        for (int i = 0; i < runs.Length; i++)
+        {
+            if (runs[i].Length > 0)
+                width += TextRenderer.MeasureText(dc, runs[i], i % 2 == 1 ? emphasis : regular, Size.Empty, RunFlags).Width;
+        }
+        return width;
+    }
+
+    /// <summary>
+    /// Draws a single line in which **marked** runs use the emphasis font and color
+    /// (design: "대기 중 <b>44,263</b>개"). Runs past <paramref name="maxRight"/> are ellipsized.
+    /// </summary>
+    public static void DrawEmphasisLine(
+        IDeviceContext dc, string text, Font regular, Font emphasis,
+        Color regularColor, Color emphasisColor, int x, int y, int height, int maxRight)
+    {
+        string[] runs = text.Split("**");
+        for (int i = 0; i < runs.Length && x < maxRight; i++)
+        {
+            if (runs[i].Length == 0) continue;
+            bool emphasized = i % 2 == 1;
+            Font font = emphasized ? emphasis : regular;
+            int w = TextRenderer.MeasureText(dc, runs[i], font, Size.Empty, RunFlags).Width;
+            var rect = new Rectangle(x, y, Math.Min(w, maxRight - x), height);
+            TextRenderer.DrawText(dc, runs[i], font, rect, emphasized ? emphasisColor : regularColor,
+                RunFlags | TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+            x += w;
+        }
+    }
+
+    /// <summary>Draws a fully rounded pill badge and returns its width.</summary>
+    public static int DrawBadge(Graphics g, Control owner, string text, Font font, Color fill, Color textColor, int x, int centerY, float padX = 7f, float padY = 1f)
+    {
+        Size sz = TextRenderer.MeasureText(g, text, font, Size.Empty, RunFlags);
+        int w = sz.Width + Px(owner, padX) * 2;
+        int h = sz.Height + Px(owner, padY) * 2;
+        var rect = new Rectangle(x, centerY - h / 2, w, h);
+        using (var path = CreateRoundedRect(rect, h / 2f))
+        using (var brush = new SolidBrush(fill))
+            g.FillPath(brush, path);
+        TextRenderer.DrawText(g, text, font, rect, textColor,
+            RunFlags | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        return w;
+    }
+
+    public static int MeasureBadge(IDeviceContext dc, Control owner, string text, Font font, float padX = 7f) =>
+        TextRenderer.MeasureText(dc, text, font, Size.Empty, RunFlags).Width + Px(owner, padX) * 2;
+
     public static string FormatSpeed(double bytesPerSecond)
     {
         if (bytesPerSecond <= 0) return "0 MB/s";

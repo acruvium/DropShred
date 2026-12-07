@@ -84,6 +84,17 @@ public static class ThemeManager
         return new Font("Segoe UI Variable Text", sizePx, style, GraphicsUnit.Pixel);
     }
 
+    // Design weight 600. GDI exposes the variable font's Semibold instance as its own family.
+    private static readonly string SemiboldFamily =
+        FontFamily.Families.Any(f => f.Name == "Segoe UI Variable Text Semibold")
+            ? "Segoe UI Variable Text Semibold"
+            : "Segoe UI Semibold";
+
+    public static Font CreateSemiboldFont(float sizePx)
+    {
+        return new Font(SemiboldFamily, sizePx, FontStyle.Regular, GraphicsUnit.Pixel);
+    }
+
     public static Font CreateIconFont(float sizePx)
     {
         // Spec 6.2: Segoe Fluent Icons (falls back gracefully to Segoe MDL2 Assets on Win10)

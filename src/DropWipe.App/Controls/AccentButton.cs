@@ -24,6 +24,14 @@ public sealed class AccentButton : Control
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool IsSecondaryStyle { get; set; }
 
+    /// <summary>Logical px corner radius.</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public float CornerRadius { get; set; } = 8f;
+
+    /// <summary>Logical px (bold) label size.</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public float TextSize { get; set; } = 13f;
+
     protected override void OnEnabledChanged(EventArgs e)
     {
         base.OnEnabledChanged(e);
@@ -92,26 +100,25 @@ public sealed class AccentButton : Control
             g.FillRectangle(bgClear, ClientRectangle);
         }
 
-        float radius = UiScale.PxF(this, IsSecondaryStyle ? 6f : 8f);
+        float radius = UiScale.PxF(this, CornerRadius);
         var rect = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
         using var path = UiScale.CreateRoundedRect(rect, radius);
+        using var font = ThemeManager.CreateFont(UiScale.PxF(this, TextSize), FontStyle.Bold);
 
         if (IsSecondaryStyle)
         {
-            Color fill = _hovered ? theme.CaptionHover : theme.Surface;
+            Color fill = Enabled && _hovered ? theme.CaptionHover : theme.SecondaryButton;
             using var brush = new SolidBrush(fill);
-            using var pen = new Pen(theme.Border, 1f);
+            using var pen = new Pen(theme.ControlBorder, 1f);
             g.FillPath(brush, path);
             g.DrawPath(pen, path);
 
-            float fontSize = UiScale.PxF(this, 12f);
-            using var font = ThemeManager.CreateFont(fontSize, FontStyle.Regular);
             TextRenderer.DrawText(
                 g,
                 Text,
                 font,
                 ClientRectangle,
-                theme.TextPrimary,
+                Enabled ? theme.TextPrimary : theme.TextSecondary,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         }
         else
@@ -137,8 +144,6 @@ public sealed class AccentButton : Control
             using var brush = new SolidBrush(fill);
             g.FillPath(brush, path);
 
-            float fontSize = UiScale.PxF(this, 13f);
-            using var font = ThemeManager.CreateFont(fontSize, FontStyle.Bold);
             TextRenderer.DrawText(
                 g,
                 Text,
@@ -148,7 +153,7 @@ public sealed class AccentButton : Control
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         }
 
-        if (Focused)
+        if (Focused && ShowFocusCues)
         {
             ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(ClientRectangle, -2, -2));
         }

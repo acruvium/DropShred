@@ -42,7 +42,7 @@ public sealed class FileModeView : UserControl
         _dropZone.PathsDropped += (_, paths) => HandlePaths(paths);
         _dropZone.Click += (_, _) => OpenFilePicker();
 
-        _progressView = new ProgressView { Visible = false, ShowCurrentItem = true };
+        _progressView = new ProgressView { Visible = false };
         _progressView.StopRequested += (_, _) => RequestStop();
 
         _resultView = new ResultView { Visible = false };
@@ -74,14 +74,23 @@ public sealed class FileModeView : UserControl
             "將檔案或資料夾拖放到此處",
             "ファイルやフォルダをここにドロップ",
             "Dateien oder Ordner hier ablegen");
+        _dropZone.BadgeText = alg.LocalizedShortName;
         _dropZone.SecondaryText = AppLocalizer.T(
-            $"{alg.LocalizedShortName} · 놓는 즉시 삭제",
-            $"{alg.LocalizedShortName} · Wipe immediately on drop",
-            $"{alg.LocalizedShortName} · 拖放后立即擦除",
-            $"{alg.LocalizedShortName} · 拖放後立即抹除",
-            $"{alg.LocalizedShortName} · ドロップ後すぐ消去",
-            $"{alg.LocalizedShortName} · Sofortiges Löschen");
+            "놓는 즉시 삭제",
+            "Wipe immediately on drop",
+            "拖放后立即擦除",
+            "拖放後立即抹除",
+            "ドロップ後すぐ消去",
+            "Sofortiges Löschen");
     }
+
+    private static string QueuedText(int count) => AppLocalizer.T(
+        $"대기 중 **{count:N0}**개",
+        $"**{count:N0}** queued",
+        $"等待中 **{count:N0}** 项",
+        $"等待中 **{count:N0}** 項",
+        $"待機中 **{count:N0}**件",
+        $"**{count:N0}** in Warteschlange");
 
     public void ApplyLocalization()
     {
@@ -98,7 +107,7 @@ public sealed class FileModeView : UserControl
             _activeSession.EnqueuePaths(paths);
             _pendingAddedCount += paths.Count;
             int remaining = Math.Max(_pendingAddedCount, _lastTotalItems - _lastCompletedItems);
-            _dropZone.SecondaryText = AppLocalizer.T($"대기 중 {remaining}개", $"{remaining} queued", $"等待中 {remaining} 项", $"等待中 {remaining} 項", $"待機中 {remaining}件", $"{remaining} in Warteschlange");
+            _dropZone.SecondaryText = QueuedText(remaining);
             return;
         }
 
@@ -147,7 +156,7 @@ public sealed class FileModeView : UserControl
             _lastTotalItems = p.TotalItems;
             _progressView.UpdateProgress(p);
             int waiting = Math.Max(0, p.TotalItems - p.CompletedItems);
-            _dropZone.SecondaryText = AppLocalizer.T($"대기 중 {waiting}개", $"{waiting} queued", $"等待中 {waiting} 项", $"等待中 {waiting} 項", $"待機中 {waiting}件", $"{waiting} in Warteschlange");
+            _dropZone.SecondaryText = QueuedText(waiting);
         });
 
         _activeSession = _fileWiper.CreateSession(alg, _settings, progress, _cts.Token);
@@ -160,7 +169,7 @@ public sealed class FileModeView : UserControl
             "繼續拖放可加入佇列",
             "追加ドロップでキューに追加",
             "Weitere zum Einreihen ablegen");
-        _dropZone.SecondaryText = AppLocalizer.T($"대기 중 {initialPaths.Count}개", $"{initialPaths.Count} queued", $"等待中 {initialPaths.Count} 项", $"等待中 {initialPaths.Count} 項", $"待機中 {initialPaths.Count}件", $"{initialPaths.Count} in Warteschlange");
+        _dropZone.SecondaryText = QueuedText(initialPaths.Count);
         _progressView.Reset();
         _progressView.Visible = true;
         LayoutControls();
@@ -224,10 +233,11 @@ public sealed class FileModeView : UserControl
         int gap = UiScale.Px(this, 8f);
         if (_progressView.Visible)
         {
-            int progH = UiScale.Px(this, 56f);
-            int dropH = Math.Max(UiScale.Px(this, 60f), Height - progH - gap);
+            int progH = _progressView.PreferredHeight;
+            int progGap = UiScale.Px(this, 10f);
+            int dropH = Math.Max(UiScale.Px(this, 60f), Height - progH - progGap);
             _dropZone.Bounds = new Rectangle(0, 0, Width, dropH);
-            _progressView.Bounds = new Rectangle(0, dropH + gap, Width, progH);
+            _progressView.Bounds = new Rectangle(0, dropH + progGap, Width, progH);
             _resultView.Visible = false;
         }
         else if (_resultView.Visible)

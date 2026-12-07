@@ -11,7 +11,6 @@ namespace DropWipe.App.Views;
 public sealed class DriveModeView : UserControl
 {
     private readonly DriveListControl _driveList;
-    private readonly CheckBox _chkTrim;
     private readonly AccentButton _btnStart;
     private readonly ProgressView _progressView;
     private readonly ResultView _resultView;
@@ -22,10 +21,8 @@ public sealed class DriveModeView : UserControl
     private readonly SettingsStore _settingsStore;
     private CancellationTokenSource? _cts;
     private bool _isBusy;
-    private bool _suppressTrimEvent;
 
     public event EventHandler<bool>? BusyStateChanged;
-    public event EventHandler<bool>? TrimOptionChanged;
 
     public DriveModeView(AppSettings settings, SettingsStore settingsStore)
     {
@@ -40,39 +37,25 @@ public sealed class DriveModeView : UserControl
         _driveList = new DriveListControl();
         _driveList.SelectionChanged += (_, _) => UpdateStartButton();
 
-        _chkTrim = new CheckBox
-        {
-            Text = "TRIM",
-            Checked = settings.TrimAfterDriveWipe,
-            Cursor = Cursors.Hand,
-            TextAlign = ContentAlignment.MiddleLeft,
-            AccessibleName = AppLocalizer.T("드라이브 정리 시 TRIM 실행", "Run TRIM after drive wipe", "清理驱动器后执行 TRIM", "清理磁碟機後執行 TRIM", "ドライブ消去後に TRIM を実行", "TRIM nach Laufwerksbereinigung ausführen")
-        };
-        _chkTrim.CheckedChanged += (_, _) =>
-        {
-            if (_suppressTrimEvent) return;
-            _settings.TrimAfterDriveWipe = _chkTrim.Checked;
-            _settingsStore.Save(_settings);
-            TrimOptionChanged?.Invoke(this, _chkTrim.Checked);
-        };
-
         _btnStart = new AccentButton
         {
             Text = AppLocalizer.T("여유 공간 지우기", "Wipe Free Space", "擦除可用空间", "抹除可用空間", "空き領域を消去", "Freien Speicher löschen"),
-            Enabled = false
+            Enabled = false,
+            CornerRadius = 9f,
+            TextSize = 14f
         };
         _btnStart.Click += (_, _) => StartWipe();
 
         _toolTip = new ToolTip { AutoPopDelay = 6000, InitialDelay = 350 };
         UpdateTooltips();
 
-        _progressView = new ProgressView { Visible = false, ShowCurrentItem = false };
+        _progressView = new ProgressView { Visible = false, IsCompact = true };
         _progressView.StopRequested += (_, _) => RequestStop();
 
         _resultView = new ResultView { Visible = false };
         _resultView.Dismissed += (_, _) => LayoutControls();
 
-        Controls.AddRange([_driveList, _chkTrim, _btnStart, _progressView, _resultView]);
+        Controls.AddRange([_driveList, _btnStart, _progressView, _resultView]);
 
         RefreshDrives();
         ApplyTheme();
@@ -84,15 +67,6 @@ public sealed class DriveModeView : UserControl
     public void UpdateSettings(AppSettings settings)
     {
         _settings = settings;
-        _suppressTrimEvent = true;
-        try
-        {
-            _chkTrim.Checked = settings.TrimAfterDriveWipe;
-        }
-        finally
-        {
-            _suppressTrimEvent = false;
-        }
     }
 
     public void RefreshDrives()
@@ -121,18 +95,10 @@ public sealed class DriveModeView : UserControl
             "處理期間該磁碟機的可用空間將暫時接近為零",
             "処理中は対象ドライブの空き容量が一時的にほぼなくなります",
             "Während des Vorgangs sinkt der freie Speicher vorübergehend auf nahezu Null"));
-        _toolTip.SetToolTip(_chkTrim, AppLocalizer.T(
-            "여유 공간 덮어쓰기 후 TRIM(Deallocate) 실행",
-            "Run TRIM (Deallocate) after wiping free space",
-            "擦除可用空间后执行 TRIM (Deallocate)",
-            "抹除可用空間後執行 TRIM (Deallocate)",
-            "空き領域の上書き後に TRIM (Deallocate) を実行",
-            "Nach dem Überschreiben TRIM (Deallocate) ausführen"));
     }
 
     public void ApplyLocalization()
     {
-        _chkTrim.AccessibleName = AppLocalizer.T("드라이브 정리 시 TRIM 실행", "Run TRIM after drive wipe", "清理驱动器后执行 TRIM", "清理磁碟機後執行 TRIM", "ドライブ消去後に TRIM を実行", "TRIM nach Laufwerksbereinigung ausführen");
         UpdateTooltips();
         UpdateStartButton();
         _progressView.ApplyLocalization();
@@ -144,7 +110,7 @@ public sealed class DriveModeView : UserControl
         int count = _driveList.GetCheckedDrives().Count;
         _btnStart.Enabled = count > 0 && !_isBusy;
         _btnStart.Text = count > 0
-            ? AppLocalizer.T($"여유 공간 지우기 ({count}개)", $"Wipe Free Space ({count})", $"擦除可用空间 ({count})", $"抹除可用空間 ({count})", $"空き領域を消去 ({count})", $"Freien Speicher löschen ({count})")
+            ? AppLocalizer.T($"여유 공간 지우기 · {count}개", $"Wipe Free Space · {count}", $"擦除可用空间 · {count}", $"抹除可用空間 · {count}", $"空き領域を消去 · {count}", $"Freien Speicher löschen · {count}")
             : AppLocalizer.T("여유 공간 지우기", "Wipe Free Space", "擦除可用空间", "抹除可用空間", "空き領域を消去", "Freien Speicher löschen");
     }
 
@@ -165,7 +131,6 @@ public sealed class DriveModeView : UserControl
         }
         _driveList.Invalidate();
 
-        _chkTrim.Visible = false;
         _btnStart.Visible = false;
         _progressView.Reset();
         _progressView.Visible = true;
@@ -241,7 +206,6 @@ public sealed class DriveModeView : UserControl
         _driveList.Invalidate();
 
         _progressView.Visible = false;
-        _chkTrim.Visible = true;
         _btnStart.Visible = true;
         UpdateStartButton();
         _resultView.SetResult(result);
@@ -264,10 +228,10 @@ public sealed class DriveModeView : UserControl
 
     private void LayoutControls()
     {
-        int gap = UiScale.Px(this, 8f);
+        int gap = UiScale.Px(this, 5f);
         if (_progressView.Visible)
         {
-            int progH = UiScale.Px(this, 36f);
+            int progH = _progressView.PreferredHeight;
             int listH = Math.Max(UiScale.Px(this, 80f), Height - progH - gap);
             _driveList.Bounds = new Rectangle(0, 0, Width, listH);
             _progressView.Bounds = new Rectangle(0, listH + gap, Width, progH);
@@ -275,25 +239,19 @@ public sealed class DriveModeView : UserControl
         }
         else if (_resultView.Visible)
         {
-            int btnH = UiScale.Px(this, 32f);
-            int trimW = UiScale.Px(this, 68f);
+            int btnH = UiScale.Px(this, 34f);
             int resH = UiScale.Px(this, 18f);
-            int listH = Math.Max(UiScale.Px(this, 70f), Height - btnH - resH - gap);
-            int rowY = listH + gap / 2;
+            int listH = Math.Max(UiScale.Px(this, 70f), Height - btnH - resH - gap * 2);
             _driveList.Bounds = new Rectangle(0, 0, Width, listH);
-            _chkTrim.Bounds = new Rectangle(0, rowY, trimW, btnH);
-            _btnStart.Bounds = new Rectangle(trimW + gap, rowY, Math.Max(60, Width - trimW - gap), btnH);
-            _resultView.Bounds = new Rectangle(0, _btnStart.Bottom + gap / 2, Width, resH);
+            _btnStart.Bounds = new Rectangle(0, listH + gap, Width, btnH);
+            _resultView.Bounds = new Rectangle(0, _btnStart.Bottom + gap, Width, resH);
         }
         else
         {
-            int btnH = UiScale.Px(this, 32f);
-            int trimW = UiScale.Px(this, 68f);
+            int btnH = UiScale.Px(this, 34f);
             int listH = Math.Max(UiScale.Px(this, 80f), Height - btnH - gap);
-            int rowY = listH + gap;
             _driveList.Bounds = new Rectangle(0, 0, Width, listH);
-            _chkTrim.Bounds = new Rectangle(0, rowY, trimW, btnH);
-            _btnStart.Bounds = new Rectangle(trimW + gap, rowY, Math.Max(60, Width - trimW - gap), btnH);
+            _btnStart.Bounds = new Rectangle(0, listH + gap, Width, btnH);
         }
     }
 
@@ -301,9 +259,6 @@ public sealed class DriveModeView : UserControl
     {
         var theme = ThemeManager.Current;
         BackColor = theme.Background;
-        _chkTrim.Font = ThemeManager.CreateFont(UiScale.PxF(this, 12f), FontStyle.Regular);
-        _chkTrim.ForeColor = theme.TextPrimary;
-        _chkTrim.BackColor = theme.Background;
         _driveList.Invalidate();
         _btnStart.Invalidate();
         _progressView.ApplyTheme();

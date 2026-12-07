@@ -213,12 +213,14 @@ public sealed class DriveListControl : Control
             int rowH = RowHeight;
             int padX = UiScale.Px(this, 12f);
             int cbSize = UiScale.Px(this, 16f);
-            int gap = UiScale.Px(this, 10f);
+            int gap = UiScale.Px(this, 8f);
 
-            using var fBold = ThemeManager.CreateFont(UiScale.PxF(this, 13f), FontStyle.Bold);
-            using var fReg = ThemeManager.CreateFont(UiScale.PxF(this, 13f), FontStyle.Regular);
-            using var fSub = ThemeManager.CreateFont(UiScale.PxF(this, 11.5f), FontStyle.Regular);
-            using var fSubBold = ThemeManager.CreateFont(UiScale.PxF(this, 11.5f), FontStyle.Bold);
+            using var fLetter = ThemeManager.CreateFont(UiScale.PxF(this, 14f), FontStyle.Bold);
+            using var fLabel = ThemeManager.CreateSemiboldFont(UiScale.PxF(this, 13f));
+            using var fStatus = ThemeManager.CreateFont(UiScale.PxF(this, 12f));
+            using var fStatusBold = ThemeManager.CreateFont(UiScale.PxF(this, 12f), FontStyle.Bold);
+            using var fSize = ThemeManager.CreateFont(UiScale.PxF(this, 13f), FontStyle.Bold);
+            using var fBadge = ThemeManager.CreateFont(UiScale.PxF(this, 11f), FontStyle.Bold);
 
             for (int i = 0; i < _items.Count; i++)
             {
@@ -253,21 +255,21 @@ public sealed class DriveListControl : Control
                 Color primaryColor = dimRow ? theme.TextSecondary : theme.TextPrimary;
 
                 string letter = entry.Info.DriveLetter;
-                Size letterSz = TextRenderer.MeasureText(g, letter, fBold, Size.Empty, TextFormatFlags.NoPadding);
-                var letterRect = new Rectangle(textX, y, letterSz.Width + 4, rowH);
-                TextRenderer.DrawText(g, letter, fBold, letterRect, primaryColor, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPadding);
+                Size letterSz = TextRenderer.MeasureText(g, letter, fLetter, Size.Empty, TextFormatFlags.NoPadding);
+                var letterRect = new Rectangle(textX, y, letterSz.Width, rowH);
+                TextRenderer.DrawText(g, letter, fLetter, letterRect, primaryColor, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPadding);
 
                 // Right-aligned info/status first so label truncates cleanly
                 int rightMargin = contentW - padX;
-                int rightUsedW = DrawRightStatus(g, entry, y, rowH, rightMargin, fSub, fSubBold, theme);
+                int rightUsedW = DrawRightStatus(g, entry, y, rowH, rightMargin, fStatus, fStatusBold, fSize, fBadge, theme);
 
-                int labelX = letterRect.Right + UiScale.Px(this, 6f);
-                int labelW = Math.Max(10, rightMargin - rightUsedW - labelX - UiScale.Px(this, 6f));
+                int labelX = letterRect.Right + gap;
+                int labelW = Math.Max(10, rightMargin - rightUsedW - labelX - gap);
                 var labelRect = new Rectangle(labelX, y, labelW, rowH);
                 TextRenderer.DrawText(
                     g,
                     entry.Info.DisplayLabel,
-                    fReg,
+                    fLabel,
                     labelRect,
                     primaryColor,
                     TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
@@ -288,6 +290,8 @@ public sealed class DriveListControl : Control
         int rightX,
         Font fSub,
         Font fSubBold,
+        Font fSize,
+        Font fBadge,
         ThemeColors theme)
     {
         if (entry.IsRunning)
@@ -345,27 +349,22 @@ public sealed class DriveListControl : Control
             return sz.Width;
         }
 
-        string rest = AppLocalizer.T(
-            $" · 여유 {entry.Info.FormattedFreeSpace}",
-            $" · Free {entry.Info.FormattedFreeSpace}",
-            $" · 可用 {entry.Info.FormattedFreeSpace}",
-            $" · 可用 {entry.Info.FormattedFreeSpace}",
-            $" · 空き {entry.Info.FormattedFreeSpace}",
-            $" · Frei {entry.Info.FormattedFreeSpace}");
+        // Idle: media-type pill (SSD highlighted) followed by the free space, e.g. [SSD] 212 GB
+        string free = entry.Info.FormattedFreeSpace;
+        int freeW = Math.Max(UiScale.Px(this, 54f), TextRenderer.MeasureText(g, free, fSize, Size.Empty, TextFormatFlags.NoPadding).Width);
+        TextRenderer.DrawText(g, free, fSize, new Rectangle(rightX - freeW, y, freeW, rowH), theme.TextPrimary,
+            TextFormatFlags.VerticalCenter | TextFormatFlags.Right | TextFormatFlags.NoPadding);
+
+        bool isSsd = entry.Info.MediaType == DriveMediaType.Ssd;
         string media = entry.Info.MediaTypeLabel;
+        int gap = UiScale.Px(this, 8f);
+        int badgeW = UiScale.MeasureBadge(g, this, media, fBadge);
+        UiScale.DrawBadge(g, this, media, fBadge,
+            isSsd ? theme.WarningSubtle : theme.NeutralBadge,
+            isSsd ? theme.Warning : theme.TextSecondary,
+            rightX - freeW - gap - badgeW, y + rowH / 2);
 
-        Size restSz = TextRenderer.MeasureText(g, rest, fSub, Size.Empty, TextFormatFlags.NoPadding);
-        Font mediaFont = entry.Info.MediaType == DriveMediaType.Ssd ? fSubBold : fSub;
-        Size mediaSz = TextRenderer.MeasureText(g, media, mediaFont, Size.Empty, TextFormatFlags.NoPadding);
-
-        var restRect = new Rectangle(rightX - restSz.Width, y, restSz.Width, rowH);
-        TextRenderer.DrawText(g, rest, fSub, restRect, theme.TextSecondary, TextFormatFlags.VerticalCenter | TextFormatFlags.Right | TextFormatFlags.NoPadding);
-
-        var mediaRect = new Rectangle(restRect.Left - mediaSz.Width, y, mediaSz.Width, rowH);
-        Color mediaColor = entry.Info.MediaType == DriveMediaType.Ssd ? theme.Warning : theme.TextSecondary;
-        TextRenderer.DrawText(g, media, mediaFont, mediaRect, mediaColor, TextFormatFlags.VerticalCenter | TextFormatFlags.Right | TextFormatFlags.NoPadding);
-
-        return restSz.Width + mediaSz.Width;
+        return freeW + gap + badgeW;
     }
 
     private static void DrawCheckbox(Graphics g, RectangleF rect, bool isChecked, bool enabled, ThemeColors theme)
@@ -375,11 +374,11 @@ public sealed class DriveListControl : Control
 
         if (isChecked)
         {
-            Color fill = enabled ? theme.Accent : Color.FromArgb(140, theme.Accent);
+            Color fill = enabled ? theme.Accent : UiScale.Fade(theme.TextSecondary, theme.Surface, 0.35f);
             using var brush = new SolidBrush(fill);
             g.FillPath(brush, path);
 
-            using var checkPen = new Pen(theme.AccentButtonText, Math.Max(1.6f, rect.Width * 0.12f))
+            using var checkPen = new Pen(enabled ? theme.AccentButtonText : theme.Surface, Math.Max(1.6f, rect.Width * 0.12f))
             {
                 StartCap = LineCap.Round,
                 EndCap = LineCap.Round,

@@ -67,20 +67,20 @@ public sealed class MainForm : Form
 
         _btnPin = new CaptionButton
         {
-            Glyph = settings.AlwaysOnTop ? "\uE840" : "\uE718",
+            Icon = CaptionIcon.Pin,
             IsToggled = settings.AlwaysOnTop,
             UseAccentWhenToggled = true,
             AccessibleName = "항상 위에 표시"
         };
         _btnPin.Click += (_, _) => SetAlwaysOnTop(!_settings.AlwaysOnTop);
 
-        _btnSettings = new CaptionButton { Glyph = "\uE713", AccessibleName = "환경설정" };
+        _btnSettings = new CaptionButton { Icon = CaptionIcon.Settings, AccessibleName = "환경설정" };
         _btnSettings.Click += (_, _) => ToggleSettings();
 
-        _btnMinimize = new CaptionButton { Glyph = "\uE921", AccessibleName = "최소화" };
+        _btnMinimize = new CaptionButton { Icon = CaptionIcon.Minimize, AccessibleName = "최소화" };
         _btnMinimize.Click += (_, _) => WindowState = FormWindowState.Minimized;
 
-        _btnClose = new CaptionButton { Glyph = "\uE8BB", IsCloseButton = true, AccessibleName = "닫기" };
+        _btnClose = new CaptionButton { Icon = CaptionIcon.Close, IsCloseButton = true, AccessibleName = "닫기" };
         _btnClose.Click += (_, _) => Close();
 
         _titleToolTip = new ToolTip { AutoPopDelay = 5000, InitialDelay = 400 };
@@ -100,9 +100,7 @@ public sealed class MainForm : Form
         _settingsView.CloseRequested += (_, _) => SetSettingsOpen(false);
         _settingsView.SettingsUpdated += (_, _) => OnSettingsUpdated();
         _settingsView.RelaunchAsAdminRequested += (_, _) => RelaunchAsAdministrator();
-        _driveView.TrimOptionChanged += (_, enabled) => _settingsView.SyncTrimAfterDriveWipe(enabled);
         _settingsView.RelaunchAsAdminRequested += (_, _) => RelaunchAsAdministrator();
-        _driveView.TrimOptionChanged += (_, enabled) => _settingsView.SyncTrimAfterDriveWipe(enabled);
 
         Controls.AddRange([
             _btnPin,
@@ -484,7 +482,6 @@ public sealed class MainForm : Form
         _settings.AlwaysOnTop = enabled;
         TopMost = enabled;
         _btnPin.IsToggled = enabled;
-        _btnPin.Glyph = enabled ? "\uE840" : "\uE718";
         _settingsView.SyncAlwaysOnTop(enabled);
 
         try
@@ -498,7 +495,6 @@ public sealed class MainForm : Form
     {
         TopMost = _settings.AlwaysOnTop;
         _btnPin.IsToggled = _settings.AlwaysOnTop;
-        _btnPin.Glyph = _settings.AlwaysOnTop ? "\uE840" : "\uE718";
         _fileView.UpdateSettings(_settings);
         _driveView.UpdateSettings(_settings);
     }
@@ -558,9 +554,9 @@ public sealed class MainForm : Form
         _btnSettings.Bounds = new Rectangle(_btnMinimize.Left - btnSz, 0, btnSz, titleH);
         _btnPin.Bounds = new Rectangle(_btnSettings.Left - btnSz, 0, btnSz, titleH);
 
-        int segW = UiScale.Px(this, 180f);
-        int segH = UiScale.Px(this, 28f);
-        int segY = UiScale.Px(this, 46f);
+        int segW = UiScale.Px(this, 196f);
+        int segH = UiScale.Px(this, 30f);
+        int segY = UiScale.Px(this, 44f);
         _modeSwitch.Bounds = new Rectangle((w - segW) / 2, segY, segW, segH);
 
         int padX = UiScale.Px(this, 16f);
@@ -618,7 +614,7 @@ public sealed class MainForm : Form
 
         int textX = iconX + iconSz + UiScale.Px(this, 8f);
         int textW = Math.Max(40, _btnPin.Left - textX - 4);
-        using var titleFont = ThemeManager.CreateFont(UiScale.PxF(this, 12f), FontStyle.Bold);
+        using var titleFont = ThemeManager.CreateFont(UiScale.PxF(this, 13f), FontStyle.Bold);
         TextRenderer.DrawText(
             g,
             "DropWipe",
@@ -628,9 +624,18 @@ public sealed class MainForm : Form
             TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPadding);
     }
 
+    // Titlebar mark from the design: accent rounded square with three text lines (16-unit viewBox).
     private static void DrawLogoGlyph(Graphics g, RectangleF box, ThemeColors theme)
     {
-        AppIconRenderer.DrawIcon(g, box, includeOuterShadow: false);
+        float s = box.Width / 16f;
+        using (var path = UiScale.CreateRoundedRect(box, 4f * s))
+        using (var fill = new SolidBrush(theme.Accent))
+            g.FillPath(fill, path);
+
+        using var pen = new Pen(theme.AccentButtonText, 1.4f * s) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+        g.DrawLine(pen, box.X + 4.5f * s, box.Y + 5.2f * s, box.X + 11.5f * s, box.Y + 5.2f * s);
+        g.DrawLine(pen, box.X + 4.5f * s, box.Y + 8f * s, box.X + 11.5f * s, box.Y + 8f * s);
+        g.DrawLine(pen, box.X + 4.5f * s, box.Y + 10.8f * s, box.X + 8.5f * s, box.Y + 10.8f * s);
     }
 
     private static Icon CreateAppIcon(ThemeColors theme)

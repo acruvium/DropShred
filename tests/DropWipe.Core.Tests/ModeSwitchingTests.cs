@@ -95,23 +95,8 @@ public class ModeSwitchingTests : IDisposable
             Assert.True(driveView.Visible);
             Assert.Equal(WipeMode.Drive, store.Load().LastMode);
 
-            // Drive mode TRIM checkbox defaults to true and syncs with SettingsView
-            var settingsView = form.Controls.OfType<SettingsView>().Single();
-            var driveTrimChk = FindDescendant<CheckBox>(driveView, c => c.AccessibleName == "드라이브 정리 시 TRIM 실행");
-            var settingsTrimChk = FindDescendant<CheckBox>(settingsView, c => c.Text.Contains("TRIM(Deallocate)"));
-            Assert.NotNull(driveTrimChk);
-            Assert.NotNull(settingsTrimChk);
-            Assert.True(driveTrimChk!.Checked);
-            Assert.True(settingsTrimChk!.Checked);
-
-            driveTrimChk.Checked = false;
-            Assert.False(settings.TrimAfterDriveWipe);
-            Assert.False(settingsTrimChk.Checked);
-            Assert.False(store.Load().TrimAfterDriveWipe);
-
-            settingsTrimChk.Checked = true;
-            Assert.True(settings.TrimAfterDriveWipe);
-            Assert.True(driveTrimChk.Checked);
+            // Drive mode shows only the drive list and start button; TRIM is configured in Settings.
+            Assert.Null(FindDescendant<CheckBox>(driveView, _ => true));
 
             // Switch back to File mode via MainForm.SwitchMode
             form.SwitchMode(WipeMode.File);

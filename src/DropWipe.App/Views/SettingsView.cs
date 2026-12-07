@@ -69,7 +69,8 @@ public sealed class SettingsView : UserControl
         _headerPanel = new Panel { Dock = DockStyle.Top };
         _btnBack = new CaptionButton
         {
-            Glyph = "\uE72B", // Back arrow in Segoe Fluent Icons
+            Icon = CaptionIcon.Back,
+            CornerRadius = 6f,
             AccessibleName = "뒤로"
         };
         _btnBack.Click += (_, _) => CloseRequested?.Invoke(this, EventArgs.Empty);
@@ -239,18 +240,12 @@ public sealed class SettingsView : UserControl
 
     private CheckBox CreateToggle(string text, Func<bool> getter, Action<bool> setter)
     {
-#pragma warning disable WFO5001
-        var cb = new CheckBox
+        var cb = new ToggleSwitch
         {
             Text = text,
-            Appearance = Appearance.ToggleSwitch,
-            CheckAlign = ContentAlignment.MiddleRight,
-            TextAlign = ContentAlignment.MiddleLeft,
             Checked = getter(),
-            AccessibleName = text,
-            Cursor = Cursors.Hand
+            AccessibleName = text
         };
-#pragma warning restore WFO5001
         cb.CheckedChanged += (_, _) =>
         {
             if (_suppressEvents) return;
@@ -304,19 +299,6 @@ public sealed class SettingsView : UserControl
         }
     }
 
-    public void SyncTrimAfterDriveWipe(bool enabled)
-    {
-        _suppressEvents = true;
-        try
-        {
-            _chkTrimAfterDrive.Checked = enabled;
-        }
-        finally
-        {
-            _suppressEvents = false;
-        }
-    }
-
     protected override void OnResize(EventArgs e)
     {
         base.OnResize(e);
@@ -339,9 +321,9 @@ public sealed class SettingsView : UserControl
         _lblTitle.Bounds = new Rectangle(backSz + UiScale.Px(this, 4f), 0, Math.Max(40, Width - backSz - 8), headerH);
 
         int contentW = Math.Max(120, Width - SystemInformation.VerticalScrollBarWidth - UiScale.Px(this, 4f));
-        int y = UiScale.Px(this, 4f) + _scrollPanel.AutoScrollPosition.Y;
-        int lblH = UiScale.Px(this, 18f);
-        int gapSmall = UiScale.Px(this, 4f);
+        int y = UiScale.Px(this, 10f) + _scrollPanel.AutoScrollPosition.Y;
+        int lblH = UiScale.Px(this, 17f);
+        int gapSmall = UiScale.Px(this, 6f);
         int gapSection = UiScale.Px(this, 10f);
 
         _lblFileAlgTitle.Bounds = new Rectangle(0, y, contentW, lblH);
@@ -358,12 +340,12 @@ public sealed class SettingsView : UserControl
         _cmbDriveAlg.Bounds = new Rectangle(0, y, contentW, comboH);
         y += comboH + gapSection;
 
-        int toggleH = UiScale.Px(this, 28f);
-        CheckBox[] toggles = [_chkLegacy, _chkSsdLimit, _chkNamesAndTimes, _chkAds, _chkMft, _chkTrimAfterDrive, _chkAlwaysOnTop, _chkEnableLog];
+        int toggleH = UiScale.Px(this, 30f);
+        CheckBox[] toggles = [_chkNamesAndTimes, _chkSsdLimit, _chkAlwaysOnTop, _chkAds, _chkMft, _chkTrimAfterDrive, _chkLegacy, _chkEnableLog];
         foreach (var t in toggles)
         {
             t.Bounds = new Rectangle(0, y, contentW, toggleH);
-            y += toggleH + UiScale.Px(this, 2f);
+            y += toggleH + UiScale.Px(this, 4f);
         }
 
         y += gapSmall;
@@ -476,32 +458,34 @@ public sealed class SettingsView : UserControl
         _headerPanel.BackColor = theme.Background;
         _scrollPanel.BackColor = theme.Background;
 
-        _lblTitle.Font = ThemeManager.CreateFont(UiScale.PxF(this, 13f), FontStyle.Bold);
+        _lblTitle.Font = ThemeManager.CreateFont(UiScale.PxF(this, 15f), FontStyle.Bold);
         _lblTitle.ForeColor = theme.TextPrimary;
 
-        Font secFont = ThemeManager.CreateFont(UiScale.PxF(this, 11.5f), FontStyle.Regular);
+        Font secFont = ThemeManager.CreateFont(UiScale.PxF(this, 12f), FontStyle.Bold);
         _lblFileAlgTitle.Font = secFont;
         _lblFileAlgTitle.ForeColor = theme.TextSecondary;
         _lblDriveAlgTitle.Font = secFont;
         _lblDriveAlgTitle.ForeColor = theme.TextSecondary;
-        _lblConcurrencyHint.Font = secFont;
+        _lblConcurrencyHint.Font = ThemeManager.CreateFont(UiScale.PxF(this, 12f));
         _lblConcurrencyHint.ForeColor = theme.TextSecondary;
 
-        Font bodyFont = ThemeManager.CreateFont(UiScale.PxF(this, 13f), FontStyle.Regular);
+        Font rowFont = ThemeManager.CreateSemiboldFont(UiScale.PxF(this, 13.5f));
         foreach (Control c in _scrollPanel.Controls)
         {
             if (c is CheckBox cb)
             {
-                cb.Font = bodyFont;
+                cb.Font = rowFont;
                 cb.ForeColor = theme.TextPrimary;
                 cb.BackColor = theme.Background;
             }
             else if (c is Label l && l != _lblFileAlgTitle && l != _lblDriveAlgTitle && l != _lblConcurrencyHint)
             {
-                l.Font = bodyFont;
+                l.Font = rowFont;
                 l.ForeColor = theme.TextPrimary;
             }
         }
+
+        Font bodyFont = ThemeManager.CreateFont(UiScale.PxF(this, 13.5f));
 
         _cmbDriveAlg.Font = bodyFont;
         _cmbDriveAlg.BackColor = theme.Surface;
@@ -626,10 +610,10 @@ public sealed class SettingsView : UserControl
             int radioSz = UiScale.Px(this, 15f);
             int gap = UiScale.Px(this, 10f);
 
-            using var fBold = ThemeManager.CreateFont(UiScale.PxF(this, 13f), FontStyle.Bold);
-            using var fReg = ThemeManager.CreateFont(UiScale.PxF(this, 13f), FontStyle.Regular);
-            using var fSub = ThemeManager.CreateFont(UiScale.PxF(this, 11.5f), FontStyle.Regular);
-            using var fBadge = ThemeManager.CreateFont(UiScale.PxF(this, 11f), FontStyle.Regular);
+            using var fBold = ThemeManager.CreateFont(UiScale.PxF(this, 13.5f), FontStyle.Bold);
+            using var fReg = ThemeManager.CreateSemiboldFont(UiScale.PxF(this, 13.5f));
+            using var fSub = ThemeManager.CreateFont(UiScale.PxF(this, 12f), FontStyle.Regular);
+            using var fBadge = ThemeManager.CreateFont(UiScale.PxF(this, 11f), FontStyle.Bold);
 
             for (int i = 0; i < _algorithms.Count; i++)
             {
@@ -667,48 +651,35 @@ public sealed class SettingsView : UserControl
                     g.DrawEllipse(p, radioRect);
                 }
 
-                // Name
-                Font nameFont = selected ? fBold : fReg;
-                string displayName = alg.LocalizedDisplayName;
-                Size nameSz = TextRenderer.MeasureText(g, displayName, nameFont, Size.Empty, TextFormatFlags.NoPadding);
-                int nameX = padX + radioSz + gap;
-                TextRenderer.DrawText(
-                    g,
-                    displayName,
-                    nameFont,
-                    new Rectangle(nameX, y, nameSz.Width + 4, rowH),
-                    theme.TextPrimary,
-                    TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPadding);
-
-                // Recommended badge
-                if (alg.IsRecommended)
-                {
-                    string badgeText = AppLocalizer.T("권장", "Recommended", "推荐", "推薦", "推奨", "Empfohlen");
-                    Size bSz = TextRenderer.MeasureText(g, badgeText, fBadge, Size.Empty, TextFormatFlags.NoPadding);
-                    int bw = bSz.Width + UiScale.Px(this, 10f);
-                    int bh = UiScale.Px(this, 18f);
-                    int bx = nameX + nameSz.Width + UiScale.Px(this, 8f);
-                    int by = y + (rowH - bh) / 2;
-                    using var bPath = UiScale.CreateRoundedRect(new RectangleF(bx, by, bw, bh), UiScale.PxF(this, 4f));
-                    using var bFill = new SolidBrush(theme.AccentSubtle);
-                    g.FillPath(bFill, bPath);
-                    TextRenderer.DrawText(
-                        g,
-                        badgeText,
-                        fBadge,
-                        new Rectangle(bx, by, bw, bh),
-                        theme.AccentHover,
-                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-                }
-
                 // Summary right-aligned
+                string summary = alg.LocalizedSummaryLine;
+                int summaryW = TextRenderer.MeasureText(g, summary, fSub, Size.Empty, TextFormatFlags.NoPadding).Width;
                 TextRenderer.DrawText(
                     g,
-                    alg.LocalizedSummaryLine,
+                    summary,
                     fSub,
                     new Rectangle(0, y, Width - padX, rowH),
                     theme.TextSecondary,
                     TextFormatFlags.VerticalCenter | TextFormatFlags.Right | TextFormatFlags.NoPadding);
+
+                // Name (+ recommended badge) in the remaining width; long names ellipsize
+                Font nameFont = selected ? fBold : fReg;
+                string displayName = alg.LocalizedDisplayName;
+                string badgeText = AppLocalizer.T("권장", "Recommended", "推荐", "推薦", "推奨", "Empfohlen");
+                int badgeW = alg.IsRecommended ? UiScale.MeasureBadge(g, this, badgeText, fBadge) + gap : 0;
+                int nameX = padX + radioSz + gap;
+                int nameMaxW = Math.Max(0, Width - padX - summaryW - gap - badgeW - nameX);
+                int nameW = Math.Min(nameMaxW, TextRenderer.MeasureText(g, displayName, nameFont, Size.Empty, TextFormatFlags.NoPadding).Width);
+                TextRenderer.DrawText(
+                    g,
+                    displayName,
+                    nameFont,
+                    new Rectangle(nameX, y, nameW, rowH),
+                    theme.TextPrimary,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+
+                if (alg.IsRecommended)
+                    UiScale.DrawBadge(g, this, badgeText, fBadge, theme.AccentSubtle, theme.Accent, nameX + nameW + gap, y + rowH / 2);
             }
 
             g.Clip = oldClip;
