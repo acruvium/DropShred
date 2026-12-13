@@ -85,5 +85,13 @@ internal static unsafe partial class NativeMethods
 
     [LibraryImport("kernel32.dll")]
     public static partial uint SetThreadExecutionState(uint esFlags);
+
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool ShutdownBlockReasonCreate(nint hWnd, string pwszReason);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool ShutdownBlockReasonDestroy(nint hWnd);
 }
 

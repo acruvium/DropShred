@@ -42,6 +42,7 @@ public sealed class MainForm : Form
 
     private bool _settingsOpen;
     private bool _isBusy;
+    private bool _closeAfterStop;
     private WipeMode _currentMode;
 
     public MainForm(AppSettings settings, SettingsStore store, uint activateMessage)
@@ -314,7 +315,7 @@ public sealed class MainForm : Form
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        if (_isBusy && e.CloseReason == CloseReason.UserClosing)
+        if (_isBusy && !_closeAfterStop && e.CloseReason == CloseReason.UserClosing)
         {
             var res = MessageBox.Show(
                 this,
@@ -335,9 +336,29 @@ public sealed class MainForm : Form
                 e.Cancel = true;
                 return;
             }
+        }
 
+        if (_isBusy)
+        {
+            // Windows shutdown/restart/sign-out: hold it back and show why on the shutdown screen.
+            if (e.CloseReason == CloseReason.WindowsShutDown)
+            {
+                NativeMethods.ShutdownBlockReasonCreate(Handle, AppLocalizer.T(
+                    "작업을 중지하고 임시 파일을 정리하는 중입니다",
+                    "Stopping and cleaning up temporary files",
+                    "正在停止并清理临时文件",
+                    "正在停止並清理暫存檔案",
+                    "停止して一時ファイルを削除しています",
+                    "Wird gestoppt, temporäre Dateien werden bereinigt"));
+            }
+
+            // Stop the job but keep the process alive until it has deleted its temp files
+            // (~DropWipe.tmp); OnBusyChanged(false) closes the window afterwards.
+            _closeAfterStop = true;
             if (_currentMode == WipeMode.File) _fileView.RequestStop();
             else _driveView.RequestStop();
+            e.Cancel = true;
+            return;
         }
 
         if (WindowState == FormWindowState.Normal)
@@ -474,6 +495,12 @@ public sealed class MainForm : Form
         else
         {
             NativeMethods.SetThreadExecutionState(NativeMethods.ES_CONTINUOUS);
+
+            if (_closeAfterStop)
+            {
+                NativeMethods.ShutdownBlockReasonDestroy(Handle);
+                BeginInvoke(Close);
+            }
         }
     }
 
