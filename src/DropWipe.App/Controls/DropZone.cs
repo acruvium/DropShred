@@ -9,12 +9,7 @@ namespace DropWipe.App.Controls;
 public sealed class DropZone : Control
 {
     private bool _isDragOver;
-    private bool _isCompact;
     private bool _isHovered;
-    private bool _isElevated;
-    private string _primaryText = "파일이나 폴더를 여기에 놓으세요";
-    private string _secondaryText = "놓는 즉시 삭제";
-    private string _badgeText = "";
     private string _dragSummary = "";
 
     public event EventHandler<string[]>? PathsDropped;
@@ -35,39 +30,39 @@ public sealed class DropZone : Control
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool IsCompact
     {
-        get => _isCompact;
-        set { _isCompact = value; Invalidate(); }
+        get;
+        set { field = value; Invalidate(); }
     }
 
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool IsElevated
     {
-        get => _isElevated;
-        set { _isElevated = value; Invalidate(); }
+        get;
+        set { field = value; Invalidate(); }
     }
 
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public string PrimaryText
     {
-        get => _primaryText;
-        set { _primaryText = value; Invalidate(); }
-    }
+        get;
+        set { field = value; Invalidate(); }
+    } = "파일이나 폴더를 여기에 놓으세요";
 
     /// <summary>Second line; runs wrapped in ** are drawn bold in the primary text color.</summary>
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public string SecondaryText
     {
-        get => _secondaryText;
-        set { _secondaryText = value; Invalidate(); }
-    }
+        get;
+        set { field = value; Invalidate(); }
+    } = "놓는 즉시 삭제";
 
     /// <summary>Pill shown before the second line while idle (the active algorithm).</summary>
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public string BadgeText
     {
-        get => _badgeText;
-        set { _badgeText = value; Invalidate(); }
-    }
+        get;
+        set { field = value; Invalidate(); }
+    } = "";
 
     protected override void OnMouseEnter(EventArgs e)
     {
@@ -206,13 +201,13 @@ public sealed class DropZone : Control
 
         string title = _isDragOver
             ? AppLocalizer.T("놓으면 바로 삭제합니다", "Release to wipe immediately", "松开立即擦除", "放開立即抹除", "ドロップで即座に消去", "Loslassen zum sofortigen Löschen")
-            : _primaryText;
-        string sub = _isDragOver ? _dragSummary : _secondaryText;
+            : PrimaryText;
+        string sub = _isDragOver ? _dragSummary : SecondaryText;
 
-        if (_isCompact)
+        if (IsCompact)
             PaintCompact(g, theme, title, sub);
         else
-            PaintCentered(g, theme, title, sub, _isDragOver ? "" : _badgeText);
+            PaintCentered(g, theme, title, sub, _isDragOver ? "" : BadgeText);
 
         if (Focused && ShowFocusCues)
         {

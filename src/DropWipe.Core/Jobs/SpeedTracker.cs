@@ -3,15 +3,10 @@ namespace DropWipe.Core.Jobs;
 /// <summary>
 /// Computes a 3-second sliding window throughput average and ETA (spec section 8.5).
 /// </summary>
-public sealed class SpeedTracker
+public sealed class SpeedTracker(long windowMs = 3000)
 {
     private readonly Queue<(long TimestampMs, long TotalBytes)> _samples = new();
-    private readonly long _windowMs;
-
-    public SpeedTracker(long windowMs = 3000)
-    {
-        _windowMs = windowMs;
-    }
+    private readonly long _windowMs = windowMs;
 
     public (double BytesPerSecond, TimeSpan? EstimatedRemaining) Update(long nowMs, long bytesProcessed, long totalBytes)
     {

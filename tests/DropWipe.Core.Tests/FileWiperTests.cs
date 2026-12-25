@@ -262,6 +262,65 @@ public class FileWiperTests : IDisposable
         Assert.False(File.Exists(f2));
     }
 
+    [Fact]
+    public async Task WipeAsync_NameEndingWithDot_DoesNotTouchSiblingWithoutDot()
+    {
+        string keep = Path.Combine(_sandboxDir, "report");
+        string dotted = keep + ".";
+        File.WriteAllText(keep, "KEEP");
+        File.WriteAllText(@"\\?\" + dotted, "DELETE");
+
+        var result = await _wiper.WipeAsync([dotted], AlgorithmCatalog.Random1, _settings);
+
+        Assert.Equal(1, result.SucceededCount);
+        Assert.Equal("KEEP", File.ReadAllText(keep));
+        Assert.False(File.Exists(@"\\?\" + dotted));
+    }
+
+    [Fact]
+    public async Task WipeAsync_FolderWithSkippedFile_KeepsItsName()
+    {
+        string folder = Path.Combine(_sandboxDir, "MyPhotos");
+        Directory.CreateDirectory(folder);
+        string original = Path.Combine(_sandboxDir, "shared.txt");
+        string link = Path.Combine(folder, "linked.txt");
+        File.WriteAllText(original, "SHARED_CONTENT");
+        if (!CreateHardLinkW(link, original, nint.Zero))
+            return; // Filesystem doesn't support hardlinks
+
+        var result = await _wiper.WipeAsync([folder], AlgorithmCatalog.Random1, _settings);
+
+        Assert.Equal(1, result.NoticeCount);
+        Assert.True(File.Exists(link));
+    }
+
+    [Fact]
+    public async Task WipeSession_PathsAddedWhileFinishing_AreNotLost()
+    {
+        string f1 = Path.Combine(_sandboxDir, "late1.bin");
+        string f2 = Path.Combine(_sandboxDir, "late2.bin");
+        File.WriteAllBytes(f1, new byte[1000]);
+        File.WriteAllBytes(f2, new byte[1000]);
+
+        IEnumerable<string> SlowExpansion()
+        {
+            Thread.Sleep(500);
+            yield return f2;
+        }
+
+        var session = _wiper.CreateSession(AlgorithmCatalog.Random1, _settings);
+        session.EnqueuePaths([f1]);
+        session.CompleteAdding();
+        var adding = Task.Run(() => session.EnqueuePaths(SlowExpansion()));
+        Thread.Sleep(100);
+        var result = await session.RunAsync();
+
+        Assert.True(await adding);
+        Assert.Equal(2, result.SucceededCount);
+        Assert.False(File.Exists(f2));
+        Assert.False(session.EnqueuePaths([f1])); // finished: the caller must start a new session
+    }
+
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern bool CreateHardLinkW(string lpFileName, string lpExistingFileName, nint lpSecurityAttributes);
 }

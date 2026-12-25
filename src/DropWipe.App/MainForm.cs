@@ -43,14 +43,13 @@ public sealed class MainForm : Form
     private bool _settingsOpen;
     private bool _isBusy;
     private bool _closeAfterStop;
-    private WipeMode _currentMode;
 
     public MainForm(AppSettings settings, SettingsStore store, uint activateMessage)
     {
         _settings = settings;
         _store = store;
         _activateMessage = activateMessage;
-        _currentMode = settings.LastMode;
+        CurrentMode = settings.LastMode;
         _isElevated = CheckIsElevated();
 
         SetStyle(ControlStyles.AllPaintingInWmPaint |
@@ -88,7 +87,7 @@ public sealed class MainForm : Form
         _titleToolTip.SetToolTip(_btnPin, "항상 위에 표시 (Ctrl+T)");
         _titleToolTip.SetToolTip(_btnSettings, "환경설정 (Ctrl+,)");
 
-        _modeSwitch = new SegmentedControl { SelectedMode = _currentMode };
+        _modeSwitch = new SegmentedControl { SelectedMode = CurrentMode };
         _modeSwitch.ModeChanged += (_, mode) => SwitchMode(mode);
 
         _fileView = new FileModeView(_settings, _store, _isElevated);
@@ -100,7 +99,6 @@ public sealed class MainForm : Form
         _settingsView = new SettingsView(_settings, _store, _isElevated) { Visible = false };
         _settingsView.CloseRequested += (_, _) => SetSettingsOpen(false);
         _settingsView.SettingsUpdated += (_, _) => OnSettingsUpdated();
-        _settingsView.RelaunchAsAdminRequested += (_, _) => RelaunchAsAdministrator();
         _settingsView.RelaunchAsAdminRequested += (_, _) => RelaunchAsAdministrator();
 
         Controls.AddRange([
@@ -266,7 +264,7 @@ public sealed class MainForm : Form
         {
             if (!_isBusy && !_settingsOpen)
             {
-                SwitchMode(_currentMode == WipeMode.File ? WipeMode.Drive : WipeMode.File);
+                SwitchMode(CurrentMode == WipeMode.File ? WipeMode.Drive : WipeMode.File);
             }
             e.Handled = true;
         }
@@ -289,14 +287,14 @@ public sealed class MainForm : Form
             }
             else if (_isBusy)
             {
-                if (_currentMode == WipeMode.File) _fileView.RequestStop();
+                if (CurrentMode == WipeMode.File) _fileView.RequestStop();
                 else _driveView.RequestStop();
                 e.Handled = true;
             }
         }
         else if (e.Control && e.KeyCode == Keys.V)
         {
-            if (!_settingsOpen && _currentMode == WipeMode.File && Clipboard.ContainsFileDropList())
+            if (!_settingsOpen && CurrentMode == WipeMode.File && Clipboard.ContainsFileDropList())
             {
                 var files = Clipboard.GetFileDropList();
                 var list = new List<string>(files.Count);
@@ -355,7 +353,7 @@ public sealed class MainForm : Form
             // Stop the job but keep the process alive until it has deleted its temp files
             // (~DropWipe.tmp); OnBusyChanged(false) closes the window afterwards.
             _closeAfterStop = true;
-            if (_currentMode == WipeMode.File) _fileView.RequestStop();
+            if (CurrentMode == WipeMode.File) _fileView.RequestStop();
             else _driveView.RequestStop();
             e.Cancel = true;
             return;
@@ -394,12 +392,12 @@ public sealed class MainForm : Form
         Location = new Point(work.Right - w - inset, work.Bottom - h - inset);
     }
 
-    public WipeMode CurrentMode => _currentMode;
+    public WipeMode CurrentMode { get; private set; }
 
     public void SwitchMode(WipeMode mode)
     {
-        if (_isBusy || _currentMode == mode) return;
-        _currentMode = mode;
+        if (_isBusy || CurrentMode == mode) return;
+        CurrentMode = mode;
         _modeSwitch.SelectedMode = mode;
         _settings.LastMode = mode;
 
@@ -478,8 +476,8 @@ public sealed class MainForm : Form
     {
         _settingsView.Visible = _settingsOpen;
         _modeSwitch.Visible = !_settingsOpen;
-        _fileView.Visible = !_settingsOpen && _currentMode == WipeMode.File;
-        _driveView.Visible = !_settingsOpen && _currentMode == WipeMode.Drive;
+        _fileView.Visible = !_settingsOpen && CurrentMode == WipeMode.File;
+        _driveView.Visible = !_settingsOpen && CurrentMode == WipeMode.Drive;
     }
 
     private void OnBusyChanged(bool busy)

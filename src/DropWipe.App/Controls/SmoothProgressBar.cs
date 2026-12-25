@@ -10,7 +10,6 @@ namespace DropWipe.App.Controls;
 public sealed class SmoothProgressBar : Control
 {
     private readonly System.Windows.Forms.Timer _animTimer;
-    private float _targetValue;
     private float _displayValue;
 
     public SmoothProgressBar()
@@ -26,10 +25,10 @@ public sealed class SmoothProgressBar : Control
         _animTimer = new System.Windows.Forms.Timer { Interval = 16 };
         _animTimer.Tick += (_, _) =>
         {
-            float diff = _targetValue - _displayValue;
+            float diff = Value - _displayValue;
             if (Math.Abs(diff) < 0.25f)
             {
-                _displayValue = _targetValue;
+                _displayValue = Value;
                 _animTimer.Stop();
             }
             else
@@ -43,13 +42,13 @@ public sealed class SmoothProgressBar : Control
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public float Value
     {
-        get => _targetValue;
+        get;
         set
         {
             float clamped = Math.Clamp(value, 0f, 100f);
-            if (Math.Abs(_targetValue - clamped) < 0.01f) return;
+            if (Math.Abs(field - clamped) < 0.01f) return;
 
-            _targetValue = clamped;
+            field = clamped;
             if (!ThemeManager.AnimationsEnabled || clamped < _displayValue)
             {
                 _displayValue = clamped;

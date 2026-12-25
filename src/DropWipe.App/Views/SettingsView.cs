@@ -683,8 +683,8 @@ public sealed class SettingsView : UserControl
             }
 
             g.Clip = oldClip;
-            using (var border = new Pen(theme.Border, 1f))
-                g.DrawPath(border, cardPath);
+            using var border = new Pen(theme.Border, 1f);
+            g.DrawPath(border, cardPath);
         }
     }
 }

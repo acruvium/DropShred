@@ -17,18 +17,15 @@ public enum AppLanguage
 
 public static class AppLocalizer
 {
-    private static AppLanguage _preference = AppLanguage.System;
-    private static AppLanguage _resolved = Resolve(AppLanguage.System);
-
     public static event EventHandler? LanguageChanged;
 
-    public static AppLanguage Preference => _preference;
-    public static AppLanguage Current => _resolved;
+    public static AppLanguage Preference { get; private set; } = AppLanguage.System;
+    public static AppLanguage Current { get; private set; } = Resolve(AppLanguage.System);
 
     public static void SetLanguage(AppLanguage preference)
     {
-        _preference = preference;
-        _resolved = Resolve(preference);
+        Preference = preference;
+        Current = Resolve(preference);
         LanguageChanged?.Invoke(null, EventArgs.Empty);
     }
 

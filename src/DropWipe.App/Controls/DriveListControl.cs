@@ -26,7 +26,6 @@ public sealed class DriveListControl : Control
     private readonly VScrollBar _vScroll;
     private readonly List<DriveListEntry> _items = [];
     private int _hoverIndex = -1;
-    private bool _isLocked;
 
     public event EventHandler? SelectionChanged;
 
@@ -55,10 +54,10 @@ public sealed class DriveListControl : Control
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool IsLocked
     {
-        get => _isLocked;
+        get;
         set
         {
-            _isLocked = value;
+            field = value;
             Invalidate();
         }
     }
@@ -139,7 +138,7 @@ public sealed class DriveListControl : Control
         if (_hoverIndex != idx)
         {
             _hoverIndex = idx;
-            Cursor = !_isLocked && idx >= 0 ? Cursors.Hand : Cursors.Default;
+            Cursor = !IsLocked && idx >= 0 ? Cursors.Hand : Cursors.Default;
             Invalidate();
         }
     }
@@ -154,7 +153,7 @@ public sealed class DriveListControl : Control
     protected override void OnMouseClick(MouseEventArgs e)
     {
         base.OnMouseClick(e);
-        if (_isLocked || e.Button != MouseButtons.Left) return;
+        if (IsLocked || e.Button != MouseButtons.Left) return;
 
         int idx = HitTestRow(e.Y);
         if (idx >= 0 && idx < _items.Count)
@@ -230,7 +229,7 @@ public sealed class DriveListControl : Control
                 var entry = _items[i];
                 var rowRect = new Rectangle(0, y, contentW, rowH);
 
-                if (!_isLocked && i == _hoverIndex)
+                if (!IsLocked && i == _hoverIndex)
                 {
                     Color hov = theme.IsDark ? Color.FromArgb(46, 46, 52) : Color.FromArgb(248, 248, 251);
                     using var hb = new SolidBrush(hov);
@@ -247,11 +246,11 @@ public sealed class DriveListControl : Control
                 // Checkbox
                 int cbY = y + (rowH - cbSize) / 2;
                 var cbRect = new RectangleF(padX, cbY, cbSize, cbSize);
-                DrawCheckbox(g, cbRect, entry.Checked, !_isLocked, theme);
+                DrawCheckbox(g, cbRect, entry.Checked, !IsLocked, theme);
 
                 // Drive letter + Label
                 int textX = padX + cbSize + gap;
-                bool dimRow = _isLocked && !entry.Checked;
+                bool dimRow = IsLocked && !entry.Checked;
                 Color primaryColor = dimRow ? theme.TextSecondary : theme.TextPrimary;
 
                 string letter = entry.Info.DriveLetter;
@@ -278,8 +277,8 @@ public sealed class DriveListControl : Control
             g.Clip = oldClip;
         }
 
-        using (var borderPen = new Pen(theme.Border, 1f))
-            g.DrawPath(borderPen, cardPath);
+        using var borderPen = new Pen(theme.Border, 1f);
+        g.DrawPath(borderPen, cardPath);
     }
 
     private int DrawRightStatus(

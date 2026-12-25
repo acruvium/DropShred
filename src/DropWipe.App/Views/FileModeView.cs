@@ -24,6 +24,7 @@ public sealed class FileModeView : UserControl
     private int _pendingAddedCount;
     private int _lastCompletedItems;
     private int _lastTotalItems;
+    private readonly List<string> _nextPaths = []; // dropped while the finished session was still closing
 
     public event EventHandler<bool>? BusyStateChanged;
 
@@ -104,7 +105,8 @@ public sealed class FileModeView : UserControl
 
         if (_activeSession is not null)
         {
-            _activeSession.EnqueuePaths(paths);
+            if (!_activeSession.EnqueuePaths(paths))
+                _nextPaths.AddRange(paths);
             _pendingAddedCount += paths.Count;
             int remaining = Math.Max(_pendingAddedCount, _lastTotalItems - _lastCompletedItems);
             _dropZone.SecondaryText = QueuedText(remaining);
@@ -213,6 +215,13 @@ public sealed class FileModeView : UserControl
         _resultView.SetResult(result);
         LayoutControls();
         BusyStateChanged?.Invoke(this, false);
+
+        if (_nextPaths.Count > 0)
+        {
+            string[] next = [.. _nextPaths];
+            _nextPaths.Clear();
+            StartNewSession(next);
+        }
     }
 
     protected override void OnResize(EventArgs e)

@@ -19,7 +19,9 @@ public static class PathGuard
         if (path.StartsWith(@"\\?\", StringComparison.Ordinal))
             return path;
 
-        string full = Path.GetFullPath(path);
+        // GetFullPath strips trailing dots/spaces ("report." -> "report"), which would make us wipe a
+        // different file. A path that is already absolute and has no relative segments is used as is.
+        string full = IsAlreadyFullPath(path) ? path : Path.GetFullPath(path);
         if (full.StartsWith(@"\\", StringComparison.Ordinal))
         {
             return @"\\?\UNC\" + full.AsSpan(2).ToString();
@@ -27,6 +29,13 @@ public static class PathGuard
 
         return @"\\?\" + full;
     }
+
+    private static bool IsAlreadyFullPath(string path) =>
+        Path.IsPathFullyQualified(path) &&
+        !path.StartsWith(@"\\.\", StringComparison.Ordinal) &&
+        !path.Contains('/') &&
+        path.LastIndexOf(@"\\", StringComparison.Ordinal) <= 0 &&
+        !path.Split('\\').Any(s => s is "." or "..");
 
     public static bool IsNetworkPath(string path)
     {
@@ -156,7 +165,7 @@ public static class PathGuard
             string? usersRoot = Path.GetDirectoryName(userProfile);
             AddIfValid(list, usersRoot);
         }
-        return list.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        return [.. list.Distinct(StringComparer.OrdinalIgnoreCase)];
     }
 
     private static string[] BuildProtectedSubtreeRoots()
@@ -171,7 +180,7 @@ public static class PathGuard
         AddIfValid(list, Environment.GetFolderPath(Environment.SpecialFolder.System));
         AddIfValid(list, Environment.GetFolderPath(Environment.SpecialFolder.SystemX86));
 
-        return list.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        return [.. list.Distinct(StringComparer.OrdinalIgnoreCase)];
     }
 
     private static void AddIfValid(List<string> list, string? path)

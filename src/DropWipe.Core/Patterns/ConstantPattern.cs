@@ -15,7 +15,7 @@ public sealed class ConstantPattern : IPatternSource
         if (pattern is null || pattern.Length == 0)
             throw new ArgumentException("Pattern must contain at least one byte.", nameof(pattern));
 
-        _pattern = pattern.ToArray();
+        _pattern = [.. pattern];
 
         // Build a 4096-byte (or multiple of pattern.Length) tile for fast Span.CopyTo filling.
         int tileLen = _pattern.Length == 1

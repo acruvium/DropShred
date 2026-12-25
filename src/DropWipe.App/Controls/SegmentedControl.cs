@@ -11,7 +11,6 @@ public sealed class SegmentedControl : Control
 {
     private WipeMode _selectedMode = WipeMode.File;
     private int _hoverIndex = -1;
-    private bool _locked;
 
     public event EventHandler<WipeMode>? ModeChanged;
 
@@ -42,12 +41,12 @@ public sealed class SegmentedControl : Control
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool IsLocked
     {
-        get => _locked;
+        get;
         set
         {
-            if (_locked == value) return;
-            _locked = value;
-            Cursor = _locked ? Cursors.Default : Cursors.Hand;
+            if (field == value) return;
+            field = value;
+            Cursor = field ? Cursors.Default : Cursors.Hand;
             Invalidate();
         }
     }
@@ -55,7 +54,7 @@ public sealed class SegmentedControl : Control
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        if (_locked) return;
+        if (IsLocked) return;
         int idx = e.X < Width / 2 ? 0 : 1;
         if (_hoverIndex != idx)
         {
@@ -75,7 +74,7 @@ public sealed class SegmentedControl : Control
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
-        if (_locked || e.Button != MouseButtons.Left) return;
+        if (IsLocked || e.Button != MouseButtons.Left) return;
 
         Focus();
         WipeMode next = e.X < Width / 2 ? WipeMode.File : WipeMode.Drive;
@@ -84,7 +83,7 @@ public sealed class SegmentedControl : Control
 
     public void SelectMode(WipeMode next)
     {
-        if (_locked || next == _selectedMode) return;
+        if (IsLocked || next == _selectedMode) return;
         _selectedMode = next;
         Invalidate();
         ModeChanged?.Invoke(this, _selectedMode);
@@ -96,7 +95,7 @@ public sealed class SegmentedControl : Control
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (_locked) return;
+        if (IsLocked) return;
 
         if (e.KeyCode == Keys.Left)
         {
@@ -132,7 +131,7 @@ public sealed class SegmentedControl : Control
         int pad = UiScale.Px(this, 2f);
 
         // Design: the whole switch is shown at 60% opacity while a job is running.
-        float opacity = _locked ? 0.6f : 1f;
+        float opacity = IsLocked ? 0.6f : 1f;
         Color Faded(Color c) => UiScale.Fade(c, theme.Background, opacity);
 
         var trackRect = new RectangleF(0, 0, Width - 1, Height - 1);
