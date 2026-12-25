@@ -57,7 +57,7 @@ public sealed class KernelDiskIoProbe : IDiskIoProbe
 /// Dynamically adjusts concurrent file wiping (1..32) based on file size, media type,
 /// and live Windows disk I/O utilization kept at or below 50%.
 /// </summary>
-public sealed class AdaptiveConcurrencyController
+public sealed class AdaptiveConcurrencyController(int configuredMax, IDiskIoProbe? probe = null)
 {
     public const int MinAllowedFiles = 1;
     public const int MaxAllowedFiles = 32;
@@ -73,20 +73,13 @@ public sealed class AdaptiveConcurrencyController
         public double ThrottleFactor = 1.0;
     }
 
-    private readonly IDiskIoProbe _probe;
-    private readonly int _configuredMax;
+    private readonly IDiskIoProbe _probe = probe ?? new KernelDiskIoProbe();
     private readonly ConcurrentDictionary<string, DriveIoState> _driveStates = new(StringComparer.OrdinalIgnoreCase);
-    private readonly object _slotLock = new();
+    private readonly Lock _slotLock = new();
     private readonly SemaphoreSlim _slotWake = new(0);
     private int _activeCount;
 
-    public AdaptiveConcurrencyController(int configuredMax, IDiskIoProbe? probe = null)
-    {
-        _configuredMax = Math.Clamp(configuredMax, MinAllowedFiles, MaxAllowedFiles);
-        _probe = probe ?? new KernelDiskIoProbe();
-    }
-
-    public int ConfiguredMax => _configuredMax;
+    public int ConfiguredMax { get; } = Math.Clamp(configuredMax, MinAllowedFiles, MaxAllowedFiles);
 
     public int ActiveCount => Volatile.Read(ref _activeCount);
 
@@ -94,15 +87,15 @@ public sealed class AdaptiveConcurrencyController
     {
         if (mediaType == DriveMediaType.Hdd)
         {
-            return fileSize <= 64 * 1024 ? Math.Min(_configuredMax, 2) : 1;
+            return fileSize <= 64 * 1024 ? Math.Min(ConfiguredMax, 2) : 1;
         }
 
         return fileSize switch
         {
-            <= 64 * 1024 => _configuredMax,                  // Tiny files: up to user max (<= 32)
-            <= 4 * 1024 * 1024 => Math.Min(_configuredMax, Math.Max(2, (_configuredMax + 1) / 2)),
-            <= 64 * 1024 * 1024 => Math.Min(_configuredMax, 4),
-            _ => Math.Min(_configuredMax, 2)                 // Very large files: avoid I/O thrashing
+            <= 64 * 1024 => ConfiguredMax,                  // Tiny files: up to user max (<= 32)
+            <= 4 * 1024 * 1024 => Math.Min(ConfiguredMax, Math.Max(2, (ConfiguredMax + 1) / 2)),
+            <= 64 * 1024 * 1024 => Math.Min(ConfiguredMax, 4),
+            _ => Math.Min(ConfiguredMax, 2)                 // Very large files: avoid I/O thrashing
         };
     }
 
@@ -176,7 +169,7 @@ public sealed class AdaptiveConcurrencyController
             effective = Math.Min(effective, Math.Max(1, sizeCap / 2));
         }
 
-        return Math.Clamp(effective, 1, _configuredMax);
+        return Math.Clamp(effective, 1, ConfiguredMax);
     }
 
     /// <summary>

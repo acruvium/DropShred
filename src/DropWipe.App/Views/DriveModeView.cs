@@ -20,7 +20,6 @@ public sealed class DriveModeView : UserControl
     private AppSettings _settings;
     private readonly SettingsStore _settingsStore;
     private CancellationTokenSource? _cts;
-    private bool _isBusy;
 
     public event EventHandler<bool>? BusyStateChanged;
 
@@ -62,7 +61,7 @@ public sealed class DriveModeView : UserControl
         ThemeManager.ThemeChanged += (_, _) => ApplyTheme();
     }
 
-    public bool IsBusy => _isBusy;
+    public bool IsBusy { get; private set; }
 
     public void UpdateSettings(AppSettings settings)
     {
@@ -71,7 +70,7 @@ public sealed class DriveModeView : UserControl
 
     public void RefreshDrives()
     {
-        if (_isBusy) return;
+        if (IsBusy) return;
         var drives = DriveCatalog.GetEligibleDrives();
         _driveList.SetDrives(drives);
         UpdateStartButton();
@@ -108,7 +107,7 @@ public sealed class DriveModeView : UserControl
     private void UpdateStartButton()
     {
         int count = _driveList.GetCheckedDrives().Count;
-        _btnStart.Enabled = count > 0 && !_isBusy;
+        _btnStart.Enabled = count > 0 && !IsBusy;
         _btnStart.Text = count > 0
             ? AppLocalizer.T($"여유 공간 지우기 · {count}개", $"Wipe Free Space · {count}", $"擦除可用空间 · {count}", $"抹除可用空間 · {count}", $"空き領域を消去 · {count}", $"Freien Speicher löschen · {count}")
             : AppLocalizer.T("여유 공간 지우기", "Wipe Free Space", "擦除可用空间", "抹除可用空間", "空き領域を消去", "Freien Speicher löschen");
@@ -117,11 +116,11 @@ public sealed class DriveModeView : UserControl
     private async void StartWipe()
     {
         var selected = _driveList.GetCheckedDrives();
-        if (selected.Count == 0 || _isBusy) return;
+        if (selected.Count == 0 || IsBusy) return;
 
         _resultView.Clear();
         _driveList.ClearCompletedNotes();
-        _isBusy = true;
+        IsBusy = true;
         _driveList.IsLocked = true;
         foreach (var item in _driveList.Items)
         {
@@ -159,7 +158,7 @@ public sealed class DriveModeView : UserControl
         });
 
         WipeResult result;
-        Dictionary<string, (DriveItemRunState State, TimeSpan? Elapsed)> finalStates = new(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, (DriveItemRunState State, TimeSpan? Elapsed)> finalStates = [with(StringComparer.OrdinalIgnoreCase)];
 
         var captureProgress = new Progress<WipeProgress>(p =>
         {
@@ -179,7 +178,7 @@ public sealed class DriveModeView : UserControl
         }
         finally
         {
-            _isBusy = false;
+            IsBusy = false;
             _cts?.Dispose();
             _cts = null;
         }

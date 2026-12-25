@@ -15,8 +15,6 @@ public sealed class ProgressView : UserControl
 {
     private readonly AccentButton _btnStop;
     private readonly SmoothProgressBar _progressBar;
-    private bool _isCompact;
-
     private int _percent;
     private string _counts = "";   // runs wrapped in ** are drawn bold in the primary color
     private string _rate = "";
@@ -50,10 +48,10 @@ public sealed class ProgressView : UserControl
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool IsCompact
     {
-        get => _isCompact;
+        get;
         set
         {
-            _isCompact = value;
+            field = value;
             ApplyButtonStyle();
             LayoutControls();
             Invalidate();
@@ -61,14 +59,14 @@ public sealed class ProgressView : UserControl
     }
 
     /// <summary>Height of the block in the design: 70 px (file) / 34 px (drive) at 100%.</summary>
-    public int PreferredHeight => UiScale.Px(this, _isCompact ? 34f : 70f);
+    public int PreferredHeight => UiScale.Px(this, IsCompact ? 34f : 70f);
 
-    private int RowHeight => UiScale.Px(this, _isCompact ? 22f : 34f);
+    private int RowHeight => UiScale.Px(this, IsCompact ? 22f : 34f);
 
     private void ApplyButtonStyle()
     {
-        _btnStop.CornerRadius = _isCompact ? 6f : 8f;
-        _btnStop.TextSize = _isCompact ? 12f : 13f;
+        _btnStop.CornerRadius = IsCompact ? 6f : 8f;
+        _btnStop.TextSize = IsCompact ? 12f : 13f;
     }
 
     public void Reset()
@@ -96,7 +94,7 @@ public sealed class ProgressView : UserControl
         _percent = progress.PercentComplete;
         _progressBar.Value = _percent;
 
-        if (_isCompact)
+        if (IsCompact)
         {
             // Drive mode counts drives and names the one in progress ("1 / 2").
             int current = Math.Min(progress.CompletedItems + 1, progress.TotalItems);
@@ -139,15 +137,15 @@ public sealed class ProgressView : UserControl
     private void LayoutControls()
     {
         int rowH = RowHeight;
-        int btnH = UiScale.Px(this, _isCompact ? 22f : 30f);
-        int btnPad = UiScale.Px(this, _isCompact ? 10f : 14f);
+        int btnH = UiScale.Px(this, IsCompact ? 22f : 30f);
+        int btnPad = UiScale.Px(this, IsCompact ? 10f : 14f);
         using (var font = ThemeManager.CreateFont(UiScale.PxF(this, _btnStop.TextSize), FontStyle.Bold))
         {
             int btnW = TextRenderer.MeasureText(_btnStop.Text, font, Size.Empty, TextFormatFlags.NoPadding).Width + btnPad * 2;
             _btnStop.Bounds = new Rectangle(Width - btnW, (rowH - btnH) / 2, btnW, btnH);
         }
 
-        int gap = UiScale.Px(this, _isCompact ? 4f : 6f);
+        int gap = UiScale.Px(this, IsCompact ? 4f : 6f);
         _progressBar.Bounds = new Rectangle(0, rowH + gap, Width, UiScale.Px(this, 8f));
     }
 
@@ -162,7 +160,7 @@ public sealed class ProgressView : UserControl
         int rowH = RowHeight;
         int textRight = _btnStop.Left - UiScale.Px(this, 8f);
 
-        if (_isCompact)
+        if (IsCompact)
         {
             // "38%  1 / 2 · 118 MB/s · 2시간 13분 남음"
             using var fPct = ThemeManager.CreateFont(UiScale.PxF(this, 18f), FontStyle.Bold);

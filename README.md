@@ -20,6 +20,7 @@
 - **투명한 한계 및 안전장치**:
   - 드라이브 루트, `Windows`, `Program Files`, `ProgramData`, 사용자 프로필 루트, 실행 파일 폴더는 드롭 즉시 차단합니다.
   - 심볼릭 링크·정션·`.lnk`는 링크 자체만 지우고 원본을 보호하며, 하드 링크(2개 이상)는 건너뜁니다.
+  - 건너뛴 파일이 들어 있는 폴더는 이름과 속성을 그대로 두고, 안을 읽지 못한 폴더는 실패로 표시합니다.
   - SSD, 압축/희소/EFS 파일, 온라인 전용 클라우드 파일, 네트워크 공유 등 덮어쓰기 보장이 제한되는 경우를 숨기지 않고 표시합니다.
 - **Windows 11 네이티브 테마 및 접근성**: 밝은 테마 / 어두운 테마 / 고대비 모드, Per-Monitor DPI v2, 키보드 단축키를 지원합니다.
 
@@ -82,7 +83,8 @@ DropWipe.sln
 
 ### 요구 사항
 - Windows 10 / Windows 11 (x64)
-- [.NET 11 SDK](https://dotnet.microsoft.com/) (`net11.0-windows`)
+- 실행: [.NET 11 데스크톱 런타임](https://dotnet.microsoft.com/) (배포 파일은 프레임워크 의존 단일 파일이라 런타임이 따로 필요합니다)
+- 빌드: [.NET 11 SDK](https://dotnet.microsoft.com/) (`net11.0-windows`, 최신 C# 문법)
 
 ### 빌드 및 테스트
 
@@ -109,5 +111,4 @@ dotnet publish src/DropWipe.App/DropWipe.App.csproj -c Release -r win-x64 --no-s
 
 ## 관련 문서
 
-- [프로그램 명세서](./DropWipe_프로그램_명세서.md)
-- [개발일지](./DEVLOG.md)
+프로그램 명세서(`DropWipe_프로그램_명세서.md`)와 개발일지(`DEVLOG.md`)는 로컬 문서라 이 저장소에 올리지 않습니다.

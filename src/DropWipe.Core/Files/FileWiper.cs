@@ -39,7 +39,7 @@ public sealed class FileWiper
         private readonly CancellationToken _ct;
 
         private readonly ConcurrentQueue<(string Path, bool IsDirectory, long FileSize)> _workQueue = new();
-        private readonly ConcurrentBag<WipeItemIssue> _issues = new();
+        private readonly ConcurrentBag<WipeItemIssue> _issues = [];
         private readonly Stopwatch _stopwatch = Stopwatch.StartNew();
         private readonly SpeedTracker _speedTracker = new();
         private readonly SemaphoreSlim _signal = new(0);
@@ -57,6 +57,9 @@ public sealed class FileWiper
         private int _totalPasses = 1;
         private int _activeWorkers;
         private volatile bool _completedAdding;
+        private readonly Lock _addLock = new();
+        private int _activeAdders;
+        private bool _closed;
 
         internal Session(
             FileWiper wiper,
@@ -77,12 +80,38 @@ public sealed class FileWiper
             _concurrency = new AdaptiveConcurrencyController(settings.MaxConcurrentFiles, ioProbe);
         }
 
-        public void EnqueuePaths(IEnumerable<string> paths)
+        /// <summary>Returns false when the session has already finished; the paths were not queued.</summary>
+        public bool EnqueuePaths(IEnumerable<string> paths)
         {
-            foreach (string rawPath in paths)
+            lock (_addLock)
             {
-                if (string.IsNullOrWhiteSpace(rawPath)) continue;
-                ExpandAndEnqueue(rawPath);
+                if (_closed) return false;
+                _activeAdders++;
+            }
+
+            try
+            {
+                foreach (string rawPath in paths)
+                {
+                    if (string.IsNullOrWhiteSpace(rawPath)) continue;
+                    ExpandAndEnqueue(rawPath);
+                }
+            }
+            finally
+            {
+                lock (_addLock) _activeAdders--;
+            }
+            return true;
+        }
+
+        // Ends the session only when nothing is queued and no EnqueuePaths call is still expanding folders.
+        private bool TryClose()
+        {
+            lock (_addLock)
+            {
+                if (_activeAdders > 0 || !_workQueue.IsEmpty) return false;
+                _closed = true;
+                return true;
             }
         }
 
@@ -139,7 +168,11 @@ public sealed class FileWiper
             nint findHandle = Win32Kernel.FindFirstFileW(searchPattern, out var findData);
             if (findHandle == InvalidFindHandle || findHandle == nint.Zero)
             {
-                postOrderDirs.Add(rawDir);
+                // The contents cannot be listed, so nothing inside gets wiped: report it instead of staying silent.
+                int err = Marshal.GetLastWin32Error();
+                Interlocked.Increment(ref _totalItems);
+                Interlocked.Increment(ref _completedItems);
+                RecordIssue(rawDir, Path.GetFileName(rawDir), MapWin32Error(err, FailureReason.AccessDenied));
                 return;
             }
 
@@ -266,7 +299,7 @@ public sealed class FileWiper
                 {
                     if (_workQueue.IsEmpty)
                     {
-                        if (_completedAdding) break;
+                        if (_completedAdding && TryClose()) break;
                         try
                         {
                             await _signal.WaitAsync(100, _ct).ConfigureAwait(false);
@@ -422,7 +455,7 @@ public sealed class FileWiper
             // Enumerate ADS before exclusive open if enabled
             IReadOnlyList<AlternateStreamInfo> adsList = _settings.WipeAlternateDataStreams
                 ? StreamEnumerator.GetAlternateDataStreams(extPath)
-                : Array.Empty<AlternateStreamInfo>();
+                : [];
 
             // Exclusive open (8.1 step 3)
             SafeFileHandle handle = Win32Kernel.CreateFileW(
@@ -437,6 +470,7 @@ public sealed class FileWiper
             if (handle.IsInvalid)
             {
                 int err = Marshal.GetLastWin32Error();
+                RestoreReadOnly(extPath, attrs);
                 RecordIssue(rawPath, displayName, MapWin32Error(err, FailureReason.AccessDenied));
                 return;
             }
@@ -449,6 +483,7 @@ public sealed class FileWiper
                 {
                     handle.Dispose();
                     closed = true;
+                    RestoreReadOnly(extPath, attrs);
                     RecordIssue(rawPath, displayName, FailureReason.HardLink);
                     return;
                 }
@@ -538,6 +573,13 @@ public sealed class FileWiper
             }
         }
 
+        // The file is being left in place, so undo the ReadOnly change made in step 2.
+        private static void RestoreReadOnly(string extPath, uint attrs)
+        {
+            if ((attrs & Win32Kernel.FILE_ATTRIBUTE_READONLY) != 0)
+                Win32Kernel.SetFileAttributesW(extPath, attrs);
+        }
+
         private void ProcessSingleDirectory(string rawPath)
         {
             string displayName = Path.GetFileName(rawPath.TrimEnd('\\', '/'));
@@ -555,12 +597,17 @@ public sealed class FileWiper
             if (attrs == Win32Kernel.INVALID_FILE_ATTRIBUTES)
                 return; // Already gone
 
+            bool isReparse = (attrs & Win32Kernel.FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+
+            // A folder that still holds a failed or skipped child stays: keep its name and timestamps.
+            if (!isReparse && !IsDirectoryEmpty(extPath))
+                return; // The child already reported why
+
             if ((attrs & Win32Kernel.FILE_ATTRIBUTE_READONLY) != 0)
             {
                 Win32Kernel.SetFileAttributesW(extPath, attrs & ~Win32Kernel.FILE_ATTRIBUTE_READONLY);
             }
 
-            bool isReparse = (attrs & Win32Kernel.FILE_ATTRIBUTE_REPARSE_POINT) != 0;
             if (!isReparse && _settings.WipeNamesAndTimestamps)
             {
                 using var dirHandle = Win32Kernel.CreateFileW(
@@ -594,6 +641,28 @@ public sealed class FileWiper
                 {
                     RecordIssue(rawPath, displayName, MapWin32Error(err, FailureReason.AccessDenied));
                 }
+            }
+        }
+
+        private static bool IsDirectoryEmpty(string extPath)
+        {
+            nint findHandle = Win32Kernel.FindFirstFileW(extPath.TrimEnd('\\') + "\\*", out var findData);
+            if (findHandle == InvalidFindHandle || findHandle == nint.Zero)
+                return true; // Let RemoveDirectoryW decide
+
+            try
+            {
+                do
+                {
+                    if (GetFileName(in findData) is not ("." or ".."))
+                        return false;
+                }
+                while (Win32Kernel.FindNextFileW(findHandle, out findData));
+                return true;
+            }
+            finally
+            {
+                Win32Kernel.FindClose(findHandle);
             }
         }
 
@@ -783,7 +852,7 @@ public sealed class FileWiper
 
             const string alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
             int len = Math.Max(4, name.Length);
-            char[] heapChars = len <= 260 ? Array.Empty<char>() : new char[len];
+            char[] heapChars = len <= 260 ? [] : new char[len];
             Span<char> stackChars = stackalloc char[260];
 
             for (int attempt = 0; attempt < 8; attempt++)

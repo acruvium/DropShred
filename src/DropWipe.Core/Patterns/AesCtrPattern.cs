@@ -118,7 +118,7 @@ public sealed class AesCtrPattern : IPatternSource
                 ComputeCounterBlock(_initialCounter, blockIndex, singleCounter);
                 _aes.EncryptEcb(singleCounter, singleOut, PaddingMode.None);
 
-                singleOut.Slice(0, remaining).CopyTo(buffer.Slice(dstPos, remaining));
+                singleOut[..remaining].CopyTo(buffer.Slice(dstPos, remaining));
             }
         }
         finally
@@ -132,14 +132,14 @@ public sealed class AesCtrPattern : IPatternSource
     private static void ComputeCounterBlock(ReadOnlySpan<byte> initialCounter, ulong blockIndex, Span<byte> destination)
     {
         // Big-endian 128-bit addition: destination = initialCounter + blockIndex
-        ulong hi = BinaryPrimitives.ReadUInt64BigEndian(initialCounter.Slice(0, 8));
+        ulong hi = BinaryPrimitives.ReadUInt64BigEndian(initialCounter[..8]);
         ulong lo = BinaryPrimitives.ReadUInt64BigEndian(initialCounter.Slice(8, 8));
 
         ulong newLo = unchecked(lo + blockIndex);
         ulong carry = newLo < lo ? 1UL : 0UL;
         ulong newHi = unchecked(hi + carry);
 
-        BinaryPrimitives.WriteUInt64BigEndian(destination.Slice(0, 8), newHi);
+        BinaryPrimitives.WriteUInt64BigEndian(destination[..8], newHi);
         BinaryPrimitives.WriteUInt64BigEndian(destination.Slice(8, 8), newLo);
     }
 

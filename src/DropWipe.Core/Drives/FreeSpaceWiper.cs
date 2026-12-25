@@ -307,9 +307,9 @@ public sealed class FreeSpaceWiper
                 }
 
                 // Step 4: Fill remaining gap (4 MB -> 64 KB -> cluster size) if not keeping a reserve on system drive
+                // (also after "disk full": the smaller blocks still fit into what a 4 MB write could not use)
                 bool shouldFillGap = !ct.IsCancellationRequested &&
-                                     (!drive.IsSystemDrive || reserveBytes == 0) &&
-                                     !diskFull;
+                                     (!drive.IsSystemDrive || reserveBytes == 0);
 
                 if (shouldFillGap || (!ct.IsCancellationRequested && remaining > 0 && remaining < AlignedChunkSize))
                 {
@@ -758,13 +758,9 @@ public sealed class FreeSpaceWiper
                 Win32Kernel.FILE_ATTRIBUTE_NORMAL,
                 nint.Zero);
 
+            // Names are random, so no failure here is worth retrying (e.g. the drive was unplugged).
             if (handle.IsInvalid)
-            {
-                int err = Marshal.GetLastWin32Error();
-                if (err is Win32Kernel.ERROR_DISK_FULL or Win32Kernel.ERROR_HANDLE_DISK_FULL or Win32Kernel.ERROR_ACCESS_DENIED)
-                    break;
-                continue;
-            }
+                break;
 
             fixed (byte* p = payload)
             {

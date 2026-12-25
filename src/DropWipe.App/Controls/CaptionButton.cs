@@ -17,9 +17,6 @@ public sealed class CaptionButton : Control
 {
     private bool _hovered;
     private bool _pressed;
-    private bool _toggled;
-    private bool _isClose;
-    private CaptionIcon _icon;
 
     public CaptionButton()
     {
@@ -35,22 +32,22 @@ public sealed class CaptionButton : Control
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public CaptionIcon Icon
     {
-        get => _icon;
-        set { _icon = value; Invalidate(); }
+        get;
+        set { field = value; Invalidate(); }
     }
 
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool IsCloseButton
     {
-        get => _isClose;
-        set { _isClose = value; Invalidate(); }
+        get;
+        set { field = value; Invalidate(); }
     }
 
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool IsToggled
     {
-        get => _toggled;
-        set { _toggled = value; Invalidate(); }
+        get;
+        set { field = value; Invalidate(); }
     }
 
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -100,17 +97,17 @@ public sealed class CaptionButton : Control
         Color bg = theme.Background;
         Color fg = theme.TextPrimary;
 
-        if (_isClose && (_hovered || _pressed))
+        if (IsCloseButton && (_hovered || _pressed))
         {
             bg = theme.CloseHover;
             fg = Color.White;
         }
-        else if (_toggled && UseAccentWhenToggled)
+        else if (IsToggled && UseAccentWhenToggled)
         {
             bg = _hovered ? theme.CaptionHover : theme.AccentSubtle;
             fg = theme.Accent;
         }
-        else if (_hovered || _toggled || _pressed)
+        else if (_hovered || IsToggled || _pressed)
         {
             bg = theme.CaptionHover;
         }
@@ -138,7 +135,7 @@ public sealed class CaptionButton : Control
     // Vector icons from the design (SVG viewBox units, scaled to the current DPI).
     private void DrawIcon(Graphics g, Color color)
     {
-        float viewBox = _icon switch
+        float viewBox = Icon switch
         {
             CaptionIcon.Minimize or CaptionIcon.Close => 10f,
             CaptionIcon.Back => 14f,
@@ -157,7 +154,7 @@ public sealed class CaptionButton : Control
             LineJoin = LineJoin.Round
         };
 
-        switch (_icon)
+        switch (Icon)
         {
             case CaptionIcon.Pin:
                 pen.Width = 1.3f * s;
